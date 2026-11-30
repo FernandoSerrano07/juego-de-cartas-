@@ -61,7 +61,7 @@ def main():
     pygame.init()
     pantalla = pygame.display.set_mode((juego.W, juego.H))
     j = juego.Juego(juego.Recursos(), semilla=4)
-    j.click((juego.W // 2, juego.H // 2))
+    j.click(juego.rect_escenario(0).center)           # Parque Libertad, Santa Ana
     # Anotar cada sonido que pide el juego, para armar la pista de audio del video
     eventos = []
     reloj = {"t": 0.0, "ultimo": {}}

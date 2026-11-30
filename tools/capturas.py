@@ -46,7 +46,7 @@ def main():
     # 1. Pantalla de inicio
     correr(0.1)
     foto("1_inicio.png")
-    j.click((juego.W // 2, juego.H // 2))
+    j.click(juego.rect_escenario(0).center)          # Parque Libertad, Santa Ana
 
     # 2. Eligiendo carta: Don Lencho seleccionado, mouse sobre el campo
     correr(1.0)
@@ -91,6 +91,22 @@ def main():
     foto("4_final.png")
     print("ganador:", {0: "jugador", 1: "CPU", None: "empate"}[j.ganador],
           "| casas:", j.torres[0].vida, j.torres[1].vida, "| tiempo restante:", round(j.tiempo))
+
+    # 5. Una pelea en la Plaza Gerardo Barrios
+    j = juego.Juego(juego.Recursos(), semilla=3)
+    j.click(juego.rect_escenario(1).center)
+    j.cpu.espera = 2.0
+    antes = 0.0
+    for momento, clave, x, y in ((0.5, "lencho", 470, 330), (3.0, "cipitio", 420, 420), (8.0, "siguanaba", 330, 300)):
+        correr(momento - antes)
+        antes = momento
+        jugar(clave, x, y)
+    for _ in range(40):
+        correr(0.25)
+        vivos = {u.equipo for u in j.unidades if u.viva}
+        if len(vivos) == 2 and (j.efectos or j.proyectiles):
+            break
+    foto("5_san_salvador.png")
     pygame.quit()
 
 

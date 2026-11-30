@@ -19,6 +19,23 @@ Siguanaba flota, el Cadejo galopa agachado y Don Lencho camina meciéndose.
 
 Video de una pelea (con sonido): [docs/pelea.mp4](docs/pelea.mp4)
 
+## Escenarios
+
+Al empezar elegís dónde pelear:
+
+| Escenario | Lugar |
+|-----------|-------|
+| Parque Libertad | Santa Ana — calle central con la catedral y la alcaldía |
+| Plaza Gerardo Barrios | Centro Histórico de San Salvador — entre los palacios |
+| El potrero | Campo dibujado por código |
+
+![San Salvador](docs/capturas/5_san_salvador.png)
+
+Para agregar uno nuevo: guardá la imagen en `assets/images/escenario_<nombre>.jpg`,
+agregá `"<nombre>": <altura donde empieza la franja>` en `tools/preparar_escenarios.py`,
+corré ese script y sumalo a `ESCENARIOS` en `main.py`. Lo ideal es pedir la imagen en
+formato horizontal 16:9 y con la franja del medio libre (ahí es donde pelean).
+
 ## Reglas
 
 - Empezás con **5 frescos de horchata**. Se llena **+1 cada 2 segundos**, hasta 10.
@@ -78,7 +95,9 @@ main.py                  el juego completo
 assets/images/           bocetos originales (Leonardo AI)
 assets/sprites/          personajes recortados con fondo transparente (los usa el juego)
 assets/sounds/           efectos y música (.ogg)
+assets/escenarios/       fondos de los escenarios ya recortados
 tools/preparar_sprites.py  convierte un boceto nuevo en sprite
+tools/preparar_escenarios.py  recorta las imágenes de escenarios al tamaño del campo
 tools/generar_sonidos.py   genera todos los sonidos y la música por síntesis
 tools/capturas.py        corre una partida simulada y guarda capturas en docs/capturas/
 tools/video.py           graba docs/pelea.mp4 con imagen y sonido del juego real
@@ -105,7 +124,9 @@ hay problemas de derechos de autor.
 - Regenerar el boceto del Cadejo Negro sin el texto que dejó la IA en el brazo.
 - Más personajes: Niña Mari, la Pupusa Loca, Carmelo, el Bolo del Parque,
   Juan el Albañil, la Llorona, la Carreta Chillona…
-- Mapas de lugares reales (Parque Central de Santa Ana, centro de San Salvador).
+- Más escenarios (Lago de Coatepeque, El Tunco, Mercado Central…).
+- Poses extra por personaje para que muevan los brazos.
+- Voces grabadas.
 - Casitas de defensa para que las partidas no se decidan en el primer choque.
 - Mazo de 6 cartas (4 en la mano).
 - Multijugador en línea.
