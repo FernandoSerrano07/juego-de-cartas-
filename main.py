@@ -52,30 +52,60 @@ COL = {
 COLOR_EQUIPO = (COL["vos"], COL["rival"])
 
 # ── Personajes ───────────────────────────────────────────────────────────────
-# vel en píxeles por segundo, cadencia en segundos entre ataques
+# vel en píxeles por segundo, cadencia en segundos entre ataques.
+#
+# Animación de ataque: "cuadros" son poses clave
+#   (momento 0-1, inclinación en grados, avance x, altura y, escala x, escala y)
+# La inclinación positiva es hacia el enemigo. "golpes" son los momentos de la
+# animación en que el ataque pega (el daño se reparte entre ellos).
 PERSONAJES = {
     "cipitio": dict(
-        nombre="El Cipitío", costo=2, vida=300, dano=55, vel=95, rango=34,
-        cadencia=0.8, alto=74, rol="Rápido y travieso", color=(240, 190, 70),
-        fondo=(120, 84, 40),
+        nombre="El Cipitío", costo=2, vida=300, dano=55, vel=95, rango=110,
+        cadencia=0.9, alto=74, rol="Tira ceniza que ciega", color=(240, 190, 70),
+        fondo=(120, 84, 40), ataque="ceniza", andar="salta", voz="risa",
+        dur_ataque=0.42, golpes=(0.55,),
+        cuadros=((0, 0, 0, 0, 1, 1), (0.45, -20, -6, 0, 0.94, 1.08),
+                 (0.6, 16, 10, -8, 1.06, 0.94), (1, 0, 0, 0, 1, 1)),
     ),
     "siguanaba": dict(
         nombre="La Siguanaba", costo=4, vida=480, dano=85, vel=48, rango=170,
         cadencia=1.6, alto=100, rol="Fuego verde que frena", color=(140, 235, 70),
-        fondo=(40, 64, 40), proyectil=True,
+        fondo=(40, 64, 40), ataque="fuego", andar="flota", voz="lamento",
+        dur_ataque=0.7, golpes=(0.62,),
+        cuadros=((0, 0, 0, 0, 1, 1), (0.5, -8, -4, -18, 0.93, 1.12),
+                 (0.64, 14, 12, -8, 1.06, 0.95), (1, 0, 0, 0, 1, 1)),
     ),
     "cadejo": dict(
         nombre="El Cadejo Negro", costo=5, vida=1100, dano=120, vel=42, rango=40,
-        cadencia=1.7, alto=106, rol="Tanque brutal", color=(235, 60, 50),
-        fondo=(56, 34, 44),
+        cadencia=1.7, alto=106, rol="Zarpazos dobles", color=(235, 60, 50),
+        fondo=(56, 34, 44), ataque="zarpazo", andar="galope", voz="grunido",
+        dur_ataque=0.8, golpes=(0.47, 0.7),
+        cuadros=((0, 0, 0, 0, 1, 1), (0.3, -12, -10, 0, 1.1, 0.86),
+                 (0.45, 20, 30, -16, 0.95, 1.08), (0.56, 6, 24, 0, 1.06, 0.94),
+                 (0.68, 24, 32, -6, 0.97, 1.05), (1, 0, 0, 0, 1, 1)),
     ),
     "lencho": dict(
-        nombre="Don Lencho", costo=3, vida=520, dano=105, vel=62, rango=42,
-        cadencia=1.2, alto=94, rol="Machetazo pesado", color=(225, 230, 240),
-        fondo=(92, 62, 40),
+        nombre="Don Lencho", costo=3, vida=520, dano=66, vel=62, rango=42,
+        cadencia=0.75, alto=94, rol="Machetazos sin parar", color=(225, 230, 240),
+        fondo=(92, 62, 40), ataque="machete", andar="pesado", voz="cae",
+        dur_ataque=0.55, golpes=(0.56,),
+        cuadros=((0, 0, 0, 0, 1, 1), (0.45, -26, -6, 0, 0.97, 1.09),
+                 (0.58, 30, 14, 0, 1.07, 0.91), (0.75, 18, 8, 0, 1.02, 0.97),
+                 (1, 0, 0, 0, 1, 1)),
     ),
 }
 ORDEN = ["cipitio", "siguanaba", "cadejo", "lencho"]
+
+
+def interpolar(cuadros, k):
+    """Pose intermedia entre cuadros clave, con arranque y frenado suaves."""
+    k = max(0.0, min(1.0, k))
+    for a, b in zip(cuadros, cuadros[1:]):
+        if k <= b[0]:
+            f = (k - a[0]) / (b[0] - a[0]) if b[0] > a[0] else 1.0
+            f = f * f * (3 - 2 * f)
+            return [a[i] + (b[i] - a[i]) * f for i in range(1, 6)]
+    return list(cuadros[-1][1:])
 
 # Panel de cartas
 CARTA_W, CARTA_H, CARTA_SEP = 118, 158, 14
@@ -150,6 +180,19 @@ def dibujar_taza(surf, cx, cy, s):
     pygame.draw.polygon(surf, COL["horchata_osc"], pts, 2)
 
 
+def dibujar_bocina(surf, cx, cy, mudo):
+    pygame.draw.circle(surf, (60, 46, 36), (cx, cy), 20)
+    pygame.draw.circle(surf, COL["dorado"], (cx, cy), 20, 2)
+    pygame.draw.polygon(surf, COL["blanco"], [(cx - 10, cy - 4), (cx - 5, cy - 4), (cx + 2, cy - 10),
+                                              (cx + 2, cy + 10), (cx - 5, cy + 4), (cx - 10, cy + 4)])
+    if mudo:
+        pygame.draw.line(surf, COL["rival"], (cx + 5, cy - 6), (cx + 13, cy + 6), 3)
+        pygame.draw.line(surf, COL["rival"], (cx + 13, cy - 6), (cx + 5, cy + 6), 3)
+    else:
+        pygame.draw.arc(surf, COL["blanco"], (cx - 2, cy - 7, 12, 14), -1.0, 1.0, 2)
+        pygame.draw.arc(surf, COL["blanco"], (cx - 2, cy - 12, 18, 24), -1.0, 1.0, 2)
+
+
 def barra(surf, x, y, w, h, ratio, color, fondo=(30, 22, 18)):
     pygame.draw.rect(surf, fondo, (x - 1, y - 1, w + 2, h + 2), border_radius=3)
     if ratio > 0:
@@ -206,11 +249,69 @@ def crear_fondo():
     return s
 
 
+# ── Sonidos ──────────────────────────────────────────────────────────────────
+class Sonidos:
+    """Efectos y música. Si no hay audio (o falta un archivo) el juego sigue sin sonido."""
+
+    NOMBRES = ("carta", "sin_horchata", "cae", "machete", "zarpazo", "grunido", "ceniza", "risa",
+               "fuego", "lamento", "piedra", "golpe", "muere", "casa_cae", "victoria", "derrota")
+
+    def __init__(self):
+        self.ok = False
+        self.mudo = False
+        self.sonidos = {}
+        self.musica = None
+        self.canal_musica = None
+        self.ultimo = {}
+        try:
+            if not pygame.mixer.get_init():
+                pygame.mixer.init(44100, -16, 2, 512)
+            pygame.mixer.set_num_channels(24)
+            carpeta = os.path.join(BASE, "assets", "sounds")
+            for nombre in self.NOMBRES:
+                ruta = os.path.join(carpeta, f"{nombre}.ogg")
+                if os.path.exists(ruta):
+                    self.sonidos[nombre] = pygame.mixer.Sound(ruta)
+            ruta = os.path.join(carpeta, "musica.ogg")
+            if os.path.exists(ruta):
+                self.musica = pygame.mixer.Sound(ruta)
+                self.musica.set_volume(0.32)
+            self.ok = True
+        except Exception as e:      # sin tarjeta de sonido, navegador sin permiso, etc.
+            print("Sin sonido:", e)
+
+    def __call__(self, nombre, vol=1.0):
+        if not self.ok or self.mudo or nombre not in self.sonidos:
+            return
+        ahora = pygame.time.get_ticks()
+        if ahora - self.ultimo.get(nombre, -1000) < 70:     # que no se amontonen
+            return
+        self.ultimo[nombre] = ahora
+        canal = self.sonidos[nombre].play()
+        if canal:
+            canal.set_volume(vol)
+
+    def tocar_musica(self):
+        if self.ok and self.musica and not self.mudo:
+            if self.canal_musica is None or not self.canal_musica.get_busy():
+                self.canal_musica = self.musica.play(loops=-1)
+
+    def alternar(self):
+        self.mudo = not self.mudo
+        if self.mudo:
+            if self.ok:
+                pygame.mixer.stop()
+            self.canal_musica = None
+        else:
+            self.tocar_musica()
+
+
 # ── Recursos (imágenes, fuentes) ─────────────────────────────────────────────
 class Recursos:
     def __init__(self):
         self.txt = Textos()
-        self.sprites, self.blancos, self.fantasmas = {}, {}, {}
+        self.sprites, self.destellos, self.fantasmas = {}, {}, {}
+        self.cache_pose = {}
         self.retratos, self.grandes, self.sombras = {}, {}, {}
         for clave, d in PERSONAJES.items():
             ruta = os.path.join(BASE, "assets", "sprites", f"{clave}.png")
@@ -221,7 +322,7 @@ class Recursos:
             base = pygame.transform.smoothscale(img, (round(iw * alto / ih), alto))
             volteado = pygame.transform.flip(base, True, False)
             self.sprites[clave] = (base, volteado)
-            self.blancos[clave] = (self._blanco(base), self._blanco(volteado))
+            self.destellos[clave] = (self._destello(base), self._destello(volteado))
             fantasma = base.copy()
             fantasma.set_alpha(150)
             self.fantasmas[clave] = fantasma
@@ -249,12 +350,41 @@ class Recursos:
         self.carta_apagada = pygame.Surface((CARTA_W, CARTA_H), pygame.SRCALPHA)
         self.carta_apagada.fill((0, 0, 0, 130))
 
+        self.snd = Sonidos()
+
     @staticmethod
-    def _blanco(s):
-        w = s.copy()
-        w.fill((255, 255, 255, 0), special_flags=pygame.BLEND_RGBA_MAX)
-        w.set_alpha(140)
-        return w
+    def _destello(s):
+        """El personaje con un brillo blanco encima (cuando recibe un golpe)."""
+        blanco = s.copy()
+        blanco.fill((255, 255, 255, 0), special_flags=pygame.BLEND_RGBA_MAX)
+        blanco.set_alpha(85)
+        res = s.copy()
+        res.blit(blanco, (0, 0))
+        return res
+
+    def pose(self, clave, equipo, ang, sx, sy, destello):
+        """Sprite inclinado y estirado. Se guarda en caché para no recalcularlo
+        en cada cuadro (importante para que no se trabe en el navegador).
+        Devuelve la imagen y la distancia del centro de la imagen a los pies."""
+        qa = int(round(ang / 2.0)) * 2
+        qx = round(sx * 25) / 25
+        qy = round(sy * 25) / 25
+        clave_cache = (clave, equipo, qa, qx, qy, destello)
+        res = self.cache_pose.get(clave_cache)
+        if res is None:
+            base = (self.destellos if destello else self.sprites)[clave][equipo]
+            w = max(1, int(base.get_width() * qx))
+            h = max(1, int(base.get_height() * qy))
+            img = base if (w, h) == base.get_size() else pygame.transform.smoothscale(base, (w, h))
+            giro = -qa if equipo == 0 else qa      # pygame gira en contra del reloj
+            if giro:
+                img = pygame.transform.rotozoom(img, giro, 1.0)
+            a = math.radians(giro)
+            res = (img, (h / 2 * math.sin(a), h / 2 * math.cos(a)))
+            if len(self.cache_pose) > 700:
+                self.cache_pose.clear()
+            self.cache_pose[clave_cache] = res
+        return res
 
 
 # ── Partículas y efectos ─────────────────────────────────────────────────────
@@ -298,12 +428,13 @@ def chispas(x, y, color, n=10, fuerza=1.0):
 
 
 class Efecto:
-    """Golpes visuales que duran un instante: machetazo, zarpazo, estrellas, aro."""
+    """Golpes visuales que duran un instante: machetazo, zarpazo, aro."""
 
-    def __init__(self, tipo, x, y, direccion=1, color=(255, 255, 255), dur=0.22):
+    def __init__(self, tipo, x, y, direccion=1, color=(255, 255, 255), dur=0.22, espejo=False):
         self.tipo, self.x, self.y = tipo, x, y
         self.dir = direccion
         self.color = color
+        self.espejo = espejo
         self.t = self.dur = dur
 
     def update(self, dt):
@@ -314,27 +445,29 @@ class Efecto:
         k = 1 - self.t / self.dur           # 0 -> 1
         x, y = int(self.x), int(self.y)
         if self.tipo == "machete":
-            r = 34
-            rect = pygame.Rect(x - r, y - r, 2 * r, 2 * r)
-            ini = math.radians(110 - 200 * k) if self.dir > 0 else math.radians(70 + 200 * k)
-            fin = ini + math.radians(80)
-            pygame.draw.arc(surf, self.color, rect, min(ini, fin), max(ini, fin), max(2, int(8 * (1 - k)) + 2))
-            pygame.draw.arc(surf, (255, 255, 255), rect.inflate(-10, -10), min(ini, fin), max(ini, fin), 2)
+            # Media luna que baja de arriba-atrás hacia abajo-adelante
+            barrido = min(1.0, k * 2.2)
+            fin = 150 - 210 * barrido
+            ini = min(150, fin + 110)
+            if self.dir < 0:
+                ini, fin = 180 - fin, 180 - ini
+            desvanece = 1 - max(0.0, (k - 0.45) / 0.55)
+            for r, ancho, col in ((52, 10, (150, 160, 175)), (46, 6, self.color), (40, 3, (255, 255, 255))):
+                g = max(1, int(ancho * desvanece))
+                rect = pygame.Rect(x - r, y - r + 10, 2 * r, 2 * r)
+                pygame.draw.arc(surf, col, rect, math.radians(min(ini, fin)), math.radians(max(ini, fin)), g)
         elif self.tipo == "zarpazo":
+            largo = 64 * min(1.0, k * 4)
+            grosor = max(2, int(9 * (1 - k)))
+            inclin = -1 if self.espejo else 1
             for i in (-1, 0, 1):
-                largo = 34 * min(1, k * 2.5)
-                x0, y0 = x - 14 + i * 10, y - 18
-                pygame.draw.line(surf, self.color, (x0, y0), (x0 + 16, y0 + largo), 4)
-        elif self.tipo == "estrellas":
-            for i in range(5):
-                ang = i * 1.256 + k * 3
-                d = 10 + 22 * k
-                px, py = x + math.cos(ang) * d, y + math.sin(ang) * d
-                tam = 6 * (1 - k) + 2
-                pygame.draw.polygon(surf, self.color, [(px, py - tam), (px + tam * 0.35, py),
-                                                       (px, py + tam), (px - tam * 0.35, py)])
-                pygame.draw.polygon(surf, self.color, [(px - tam, py), (px, py + tam * 0.35),
-                                                       (px + tam, py), (px, py - tam * 0.35)])
+                x0 = x - 22 * inclin + i * 13
+                y0 = y - 34 + abs(i) * 4
+                x1 = x0 + 34 * inclin * (largo / 64)
+                y1 = y0 + largo
+                pygame.draw.line(surf, (150, 20, 20), (x0, y0), (x1, y1), grosor + 4)
+                pygame.draw.line(surf, self.color, (x0, y0), (x1, y1), grosor)
+                pygame.draw.line(surf, (255, 230, 220), (x0, y0), (x1, y1), max(1, grosor // 3))
         elif self.tipo == "aro":
             r = int(10 + 50 * k)
             pygame.draw.ellipse(surf, self.color, (x - r, y - r * 0.4, 2 * r, r * 0.8), max(1, int(5 * (1 - k))))
@@ -356,44 +489,83 @@ class TextoFlotante:
 
 
 class Proyectil:
-    """Algo que vuela hacia un objetivo: el fuego verde de la Siguanaba
-    (frena al que golpea) o las piedras que tiran las casas."""
+    """Algo que vuela hacia un objetivo:
+    - fuego:  bola de fuego verde de la Siguanaba (frena al que golpea)
+    - ceniza: puñado de ceniza del Cipitío (vuela en curva y ciega)
+    - piedra: lo que tiran las casas
+    """
+
+    VEL = {"fuego": 360, "ceniza": 330, "piedra": 420}
 
     def __init__(self, x, y, objetivo, dano, tipo="fuego"):
         self.x, self.y = x, y
         self.obj = objetivo
         self.dano = dano
         self.tipo = tipo
-        self.vel = 360 if tipo == "fuego" else 420
+        self.vel = self.VEL[tipo]
         self.t = 0
+        self.d0 = None
+        self.arco = 0.0
 
     def update(self, dt, juego):
         self.t += dt
         tx, ty = self.obj.punto_golpe()
         dx, dy = tx - self.x, ty - self.y
         d = math.hypot(dx, dy)
+        if self.d0 is None:
+            self.d0 = max(d, 1)
         if d < 14 or not self.obj.viva:
-            if self.obj.viva:
-                self.obj.recibir(self.dano, juego)
-                if self.tipo == "fuego" and isinstance(self.obj, Unidad):
-                    self.obj.lento = 2.0
-            color = PERSONAJES["siguanaba"]["color"] if self.tipo == "fuego" else (150, 130, 110)
-            juego.particulas += chispas(self.x, self.y, color, 14 if self.tipo == "fuego" else 6)
+            self.impacto(juego)
             return False
         self.x += dx / d * self.vel * dt
         self.y += dy / d * self.vel * dt
+        if self.tipo in ("ceniza", "piedra"):
+            avance = max(0.0, min(1.0, 1 - d / self.d0))
+            self.arco = math.sin(math.pi * avance) * (34 if self.tipo == "ceniza" else 22)
+        vy = self.y - self.arco
         if self.tipo == "fuego" and random.random() < 0.8:
-            juego.particulas.append(Particula(self.x, self.y, (110, 210, 50), vx=random.uniform(-20, 20),
+            juego.particulas.append(Particula(self.x, vy, (110, 210, 50), vx=random.uniform(-20, 20),
                                               vy=random.uniform(-20, 20), vida=0.3, tam=5, gravedad=0))
+        elif self.tipo == "ceniza" and random.random() < 0.9:
+            gris = random.choice([(150, 146, 140), (115, 110, 106), (185, 180, 172)])
+            juego.particulas.append(Particula(self.x, vy, gris, vx=random.uniform(-25, 25),
+                                              vy=random.uniform(-15, 25), vida=0.45, tam=4, gravedad=30))
         return True
 
+    def impacto(self, juego):
+        vivo = self.obj.viva
+        if vivo:
+            self.obj.recibir(self.dano, juego)
+        if self.tipo == "fuego":
+            if vivo and isinstance(self.obj, Unidad):
+                self.obj.lento = 2.0
+            juego.particulas += chispas(self.x, self.y, PERSONAJES["siguanaba"]["color"], 14)
+        elif self.tipo == "ceniza":
+            if vivo and isinstance(self.obj, Unidad):
+                self.obj.ciego = 1.8
+            for _ in range(12):     # polvito de ceniza que se dispersa
+                juego.particulas.append(Particula(
+                    self.x, self.y, random.choice([(170, 165, 158), (125, 120, 114), (200, 196, 188)]),
+                    vx=random.uniform(-90, 90), vy=random.uniform(-90, 10),
+                    vida=random.uniform(0.3, 0.6), tam=random.uniform(2.5, 4.5), gravedad=60))
+        else:
+            juego.particulas += chispas(self.x, self.y, (150, 130, 110), 6)
+            juego.sonar("piedra", 0.5)
+
     def draw(self, surf):
-        x, y = int(self.x), int(self.y)
+        x, y = int(self.x), int(self.y - self.arco)
         if self.tipo == "fuego":
             r = 9 + math.sin(self.t * 25) * 1.5
             pygame.draw.circle(surf, (90, 190, 40), (x, y), int(r + 3))
             pygame.draw.circle(surf, (170, 245, 90), (x, y), int(r))
             pygame.draw.circle(surf, (240, 255, 210), (x, y), int(r * 0.45))
+        elif self.tipo == "ceniza":
+            for i in range(5):
+                a = self.t * 14 + i * 1.26
+                px = x + math.cos(a) * 6
+                py = y + math.sin(a) * 4
+                col = (95, 90, 86) if i % 2 else (170, 165, 158)
+                pygame.draw.circle(surf, col, (int(px), int(py)), 6 - i % 3)
         else:
             pygame.draw.circle(surf, (70, 60, 52), (x, y), 8)
             pygame.draw.circle(surf, (140, 126, 110), (x - 1, y - 1), 6)
@@ -430,6 +602,7 @@ class Torre:
         juego.particulas += chispas(px, py, (190, 120, 80), 6)
         juego.textos.append(TextoFlotante(px, py - 30, str(dano), (255, 230, 120)))
         if not self.viva:
+            juego.sonar("casa_cae")
             juego.particulas += humo(self.x, self.y - 40, 24, (90, 80, 76))
             juego.particulas += chispas(self.x, self.y - 50, (200, 120, 70), 30, 1.5)
 
@@ -485,7 +658,9 @@ class Torre:
 # ── Unidades ─────────────────────────────────────────────────────────────────
 class Unidad:
     APARECE = 0.35
-    MUERE = 0.35
+    MUERE = 0.6
+    GOLPE = 0.18
+    ATERRIZA = 0.2
 
     def __init__(self, clave, equipo, x, y):
         d = PERSONAJES[clave]
@@ -495,10 +670,14 @@ class Unidad:
         self.dir = 1 if equipo == 0 else -1
         self.cd = 0.3
         self.anim = random.uniform(0, 6)
-        self.flash = self.lunge = self.lento = 0.0
+        self.flash = self.lento = self.ciego = 0.0
+        self.golpe = self.aterriza = 0.0
         self.aparece = self.APARECE
         self.muriendo = None
         self.caminando = False
+        self.ataque = None            # segundos dentro de la animación de ataque
+        self.obj_ataque = None
+        self.golpes_hechos = 0
 
     @property
     def viva(self):
@@ -506,6 +685,9 @@ class Unidad:
 
     def punto_golpe(self):
         return self.x, self.y - self.d["alto"] * 0.5
+
+    def punto_mano(self):
+        return self.x + self.dir * self.d["alto"] * 0.3, self.y - self.d["alto"] * 0.65
 
     def buscar(self, juego):
         mejor, mejor_d = None, VISION
@@ -516,36 +698,75 @@ class Unidad:
                     mejor, mejor_d = o, dist
         return mejor or juego.torres[1 - self.equipo]
 
+    @staticmethod
+    def distancia(a, obj):
+        if isinstance(obj, Unidad):
+            return math.hypot(obj.x - a.x, obj.y - a.y) - 34
+        return math.hypot(obj.x - a.x, obj.y - 20 - a.y) - Torre.RADIO
+
     def recibir(self, dano, juego):
         if not self.viva:
             return
         self.vida -= dano
-        self.flash = 0.12
+        self.flash = 0.08
+        self.golpe = self.GOLPE
         px, py = self.punto_golpe()
         juego.textos.append(TextoFlotante(px + random.uniform(-10, 10), py - 30, str(dano), (255, 255, 255), 26))
         if self.vida <= 0:
             self.muriendo = self.MUERE
+            self.ataque = None
             juego.particulas += chispas(px, py, self.d["color"], 18, 1.3)
             juego.particulas += humo(self.x, self.y - 20, 8)
-
-    def atacar(self, obj, juego):
-        px, py = obj.punto_golpe()
-        if self.d.get("proyectil"):
-            juego.proyectiles.append(Proyectil(self.x + self.dir * 18, self.y - self.d["alto"] * 0.7,
-                                               obj, self.d["dano"], "fuego"))
-            juego.particulas += chispas(self.x + self.dir * 18, self.y - self.d["alto"] * 0.7, (140, 235, 70), 5, 0.5)
-            return
-        self.lunge = 0.18
-        obj.recibir(self.d["dano"], juego)
-        if self.clave == "lencho":
-            juego.efectos.append(Efecto("machete", px, py, self.dir, (210, 220, 235)))
-            juego.particulas += chispas(px, py, (255, 255, 230), 8)
-        elif self.clave == "cadejo":
-            juego.efectos.append(Efecto("zarpazo", px, py, self.dir, (240, 50, 40), 0.25))
-            juego.particulas += humo(px, py, 3, (50, 40, 50))
+            juego.sonar("muere", 0.7)
         else:
-            juego.efectos.append(Efecto("estrellas", px, py, self.dir, (255, 220, 80), 0.3))
+            juego.sonar("golpe", 0.35)
 
+    # Ataque ──────────────────────────────────────────────────────────────
+    def empezar_ataque(self, obj, juego):
+        self.ataque = 0.0
+        self.obj_ataque = obj
+        self.golpes_hechos = 0
+        if self.clave == "cadejo" and random.random() < 0.35:
+            juego.sonar("grunido", 0.5)
+
+    def golpear(self, juego, n):
+        obj = self.obj_ataque
+        if obj is None or not obj.viva:
+            return
+        d = self.d
+        dano = round(d["dano"] / len(d["golpes"]))
+        tipo = d["ataque"]
+        hx, hy = self.punto_mano()
+        if tipo in ("fuego", "ceniza"):
+            juego.proyectiles.append(Proyectil(hx, hy, obj, dano, tipo))
+            juego.sonar(tipo, 0.7)
+            if tipo == "ceniza":
+                juego.particulas += humo(hx, hy, 3, (170, 165, 158))
+            return
+        # Cuerpo a cuerpo: si el enemigo se alejó, el golpe cae al aire
+        if self.distancia(self, obj) > d["rango"] + 25:
+            return
+        px, py = obj.punto_golpe()
+        if self.ciego > 0 and random.random() < 0.5:
+            juego.textos.append(TextoFlotante(px, py - 40, "¡fallé!", (200, 196, 190), 24))
+            juego.sonar(tipo, 0.4)
+            return
+        obj.recibir(dano, juego)
+        if tipo == "machete":
+            juego.efectos.append(Efecto("machete", px, py, self.dir, (210, 220, 235), 0.28))
+            for _ in range(9):   # astillas, como cuando se tala un árbol
+                juego.particulas.append(Particula(
+                    px, py, random.choice([(160, 110, 60), (214, 172, 110), (120, 80, 44)]),
+                    vx=self.dir * random.uniform(40, 220), vy=random.uniform(-260, -60),
+                    vida=random.uniform(0.35, 0.6), tam=random.uniform(2.5, 4.5)))
+            juego.particulas += chispas(px, py, (255, 255, 230), 4)
+            juego.sonar("machete", 0.8)
+        else:
+            juego.efectos.append(Efecto("zarpazo", px, py, self.dir, (235, 45, 40), 0.3, espejo=n % 2 == 1))
+            juego.particulas += chispas(px, py, (235, 60, 50), 8)
+            juego.sonar("zarpazo", 0.8)
+
+    # Lógica ──────────────────────────────────────────────────────────────
     def update(self, dt, juego):
         self.anim += dt
         if self.muriendo is not None:
@@ -554,93 +775,156 @@ class Unidad:
         if self.aparece > 0:
             self.aparece -= dt
             if self.aparece <= 0:
+                self.aterriza = self.ATERRIZA
                 juego.efectos.append(Efecto("aro", self.x, self.y, color=COLOR_EQUIPO[self.equipo], dur=0.4))
                 juego.particulas += humo(self.x, self.y, 6, (190, 160, 120))
+                juego.sonar("cae", 0.6)
             return True
-        self.flash = max(0.0, self.flash - dt)
-        self.lunge = max(0.0, self.lunge - dt)
-        self.lento = max(0.0, self.lento - dt)
-        self.cd = max(0.0, self.cd - dt)
+        for nombre in ("flash", "golpe", "aterriza", "lento", "ciego", "cd"):
+            setattr(self, nombre, max(0.0, getattr(self, nombre) - dt))
         if self.clave == "cadejo" and random.random() < dt * 5:
             juego.particulas += humo(self.x + random.uniform(-25, 25), self.y - 80, 1, (40, 36, 44))
 
-        obj = self.buscar(juego)
-        tx, ty = (obj.x, obj.y) if isinstance(obj, Unidad) else (obj.x, obj.y - 20)
-        radio = 18 if isinstance(obj, Unidad) else Torre.RADIO
-        dx, dy = tx - self.x, ty - self.y
-        dist = math.hypot(dx, dy) or 1
-        if dist - radio > self.d["rango"]:
-            vel = self.d["vel"] * (0.55 if self.lento else 1.0)
-            self.x += dx / dist * vel * dt
-            self.y += dy / dist * vel * dt
-            self.caminando = True
-        else:
+        d = self.d
+        if self.ataque is not None:
+            dur = d["dur_ataque"] * (1.3 if self.lento else 1.0)
+            self.ataque += dt
+            k = self.ataque / dur
+            while self.golpes_hechos < len(d["golpes"]) and k >= d["golpes"][self.golpes_hechos]:
+                self.golpear(juego, self.golpes_hechos)
+                self.golpes_hechos += 1
+            if d["ataque"] == "fuego" and k < 0.6 and random.random() < 0.7:
+                hx, hy = self.punto_mano()
+                juego.particulas.append(Particula(hx + random.uniform(-14, 14), hy + random.uniform(-10, 10),
+                                                  (130, 230, 60), vx=random.uniform(-15, 15),
+                                                  vy=random.uniform(-70, -30), vida=0.4, tam=4, gravedad=0))
+            if k >= 1:
+                self.ataque = None
             self.caminando = False
-            if self.cd <= 0:
-                self.atacar(obj, juego)
-                self.cd = self.d["cadencia"] * (1.4 if self.lento else 1.0)
+        else:
+            obj = self.buscar(juego)
+            if self.distancia(self, obj) > d["rango"]:
+                tx, ty = (obj.x, obj.y) if isinstance(obj, Unidad) else (obj.x, obj.y - 20)
+                dx, dy = tx - self.x, ty - self.y
+                dist = math.hypot(dx, dy) or 1
+                vel = d["vel"] * (0.55 if self.lento else 1.0)
+                self.x += dx / dist * vel * dt
+                self.y += dy / dist * vel * dt
+                self.caminando = True
+            else:
+                self.caminando = False
+                if self.cd <= 0:
+                    self.empezar_ataque(obj, juego)
+                    self.cd = d["cadencia"] * (1.4 if self.lento else 1.0)
 
         # No amontonarse con los compañeros
         for o in juego.unidades:
             if o is not self and o.equipo == self.equipo and o.viva:
                 ox, oy = self.x - o.x, self.y - o.y
-                d = math.hypot(ox, oy)
-                if 0 < d < 34:
-                    empuje = (34 - d) * 3 * dt
-                    self.x += ox / d * empuje
-                    self.y += oy / d * empuje
+                dd = math.hypot(ox, oy)
+                if 0 < dd < 34:
+                    empuje = (34 - dd) * 3 * dt
+                    self.x += ox / dd * empuje
+                    self.y += oy / dd * empuje
         self.y = max(Y_MIN, min(Y_MAX, self.y))
         return True
 
-    def draw(self, surf, rec):
-        izq, der = rec.sprites[self.clave]
-        img = izq if self.equipo == 0 else der
-        destello = rec.blancos[self.clave][self.equipo] if self.flash > 0 else None
+    # Animación ───────────────────────────────────────────────────────────
+    def pose(self):
+        """Devuelve (inclinación, avance x, altura y, escala x, escala y, elevación)."""
+        d, t = self.d, self.anim
+        ang = dx = dy = 0.0
+        sx = sy = 1.0
+        alzar = 0.0
+        andar = d["andar"]
+        if andar == "flota":                     # la Siguanaba nunca toca el suelo
+            alzar = 12 + math.sin(t * 2.2) * 5
+            ang += math.sin(t * 1.6) * 4
+        if self.caminando:
+            if andar == "salta":                 # el Cipitío va dando saltitos
+                f = math.sin(t * 10)
+                alzar += abs(f) * 11
+                ang += f * 9
+                c = 1 - abs(f)
+                sy *= 1 - 0.1 * c * c
+                sx *= 1 + 0.07 * c * c
+            elif andar == "pesado":              # Don Lencho camina meciéndose
+                f = math.sin(t * 7)
+                alzar += abs(f) * 4
+                ang += f * 7
+            elif andar == "galope":              # el Cadejo galopa agachado
+                f = math.sin(t * 8)
+                alzar += abs(f) * 7
+                ang += 8 + math.sin(t * 16) * 4
+                sx *= 1 + 0.05 * math.sin(t * 16)
+                sy *= 1 - 0.04 * math.sin(t * 16)
+            else:
+                ang += 6
+        elif self.ataque is None:                # respirando
+            sy *= 1 + 0.025 * math.sin(t * 2.4)
+            sx *= 1 - 0.012 * math.sin(t * 2.4)
+        if self.ataque is not None:
+            k = self.ataque / (d["dur_ataque"] * (1.3 if self.lento else 1.0))
+            a, ax, ay, asx, asy = interpolar(d["cuadros"], k)
+            ang += a
+            dx += ax
+            dy += ay
+            sx *= asx
+            sy *= asy
+        if self.golpe > 0:                       # retrocede al recibir un golpe
+            g = self.golpe / self.GOLPE
+            ang -= 12 * g
+            dx -= 7 * g
+        if self.aterriza > 0:                    # se aplasta al caer
+            g = self.aterriza / self.ATERRIZA
+            sy *= 1 - 0.18 * g
+            sx *= 1 + 0.14 * g
+        if self.muriendo is not None:            # se cae de espaldas
+            m = 1 - self.muriendo / self.MUERE
+            m = m * m * (3 - 2 * m)
+            ang -= 85 * m
+            dx -= 10 * m
+        return ang, dx, dy, sx, sy, alzar
 
-        escala, caida = 1.0, 0.0
+    def draw(self, surf, rec):
+        ang, dx, dy, sx, sy, alzar = self.pose()
+        caida = 0.0
         if self.aparece > 0:
             k = self.aparece / self.APARECE
             caida = -k * k * 180
-        if self.muriendo is not None:
-            escala = max(0.05, self.muriendo / self.MUERE)
+        fx = self.x + dx * self.dir
+        fy = self.y + dy - alzar + caida
 
-        if self.caminando:
-            salto = abs(math.sin(self.anim * 9)) * 5
-            estira = 1 + 0.05 * math.sin(self.anim * 18)
-        else:
-            salto = math.sin(self.anim * 2.5) * 1.5
-            estira = 1 + 0.02 * math.sin(self.anim * 2.5)
-        empuje = 0
-        if self.lunge > 0:
-            empuje = self.dir * 14 * math.sin(math.pi * (1 - self.lunge / 0.18))
-
-        w = max(1, int(img.get_width() * escala))
-        h = max(1, int(img.get_height() * escala * estira))
-        if (w, h) != img.get_size():
-            img = pygame.transform.scale(img, (w, h))
-            if destello is not None:
-                destello = pygame.transform.scale(destello, (w, h))
-
-        x = self.x + empuje
-        y = self.y
+        # Sombra (más chica cuanto más alto va)
         sombra = rec.sombras[self.clave]
-        surf.blit(sombra, sombra.get_rect(center=(int(x), int(y))))
+        enc = max(0.45, 1 - (alzar - dy) / 70)
+        if enc < 0.98:
+            sombra = pygame.transform.scale(sombra, (max(1, int(sombra.get_width() * enc)), sombra.get_height()))
+        surf.blit(sombra, sombra.get_rect(center=(int(self.x + dx * self.dir), int(self.y))))
         if self.muriendo is None and self.aparece <= 0:
-            sw = sombra.get_width()
-            pygame.draw.ellipse(surf, COLOR_EQUIPO[self.equipo], (x - sw / 2, y - 8, sw, 16), 3)
-        pos = img.get_rect(midbottom=(int(x), int(y - salto + caida)))
-        surf.blit(img, pos)
-        if destello is not None:
-            surf.blit(destello, pos)
+            sw = rec.sombras[self.clave].get_width()
+            pygame.draw.ellipse(surf, COLOR_EQUIPO[self.equipo], (self.x - sw / 2, self.y - 8, sw, 16), 3)
+
+        img, off = rec.pose(self.clave, self.equipo, ang, sx, sy, self.flash > 0)
+        if self.muriendo is not None:
+            m = self.muriendo / self.MUERE
+            img = img.copy()
+            img.set_alpha(int(255 * min(1.0, m * 1.8)))
+        surf.blit(img, img.get_rect(center=(int(fx - off[0]), int(fy - off[1]))))
 
         if self.muriendo is None and self.aparece <= 0:
-            tope = y - self.d["alto"] - 14
+            tope = self.y - self.d["alto"] - 16 - (14 if self.d["andar"] == "flota" else 0)
             if self.lento > 0:
                 for i in range(3):
                     a = self.anim * 6 + i * 2.09
-                    pygame.draw.circle(surf, COL["lento"], (int(x + math.cos(a) * 18), int(tope + 2 + math.sin(a) * 5)), 4)
+                    pygame.draw.circle(surf, COL["lento"], (int(self.x + math.cos(a) * 18), int(tope + 2 + math.sin(a) * 5)), 4)
+            if self.ciego > 0:                   # nube de ceniza en la cara
+                for i in range(4):
+                    a = self.anim * 4 + i * 1.57
+                    col = (120, 116, 110) if i % 2 else (175, 170, 164)
+                    pygame.draw.circle(surf, col, (int(self.x + math.cos(a) * 14), int(tope + 16 + math.sin(a) * 4)), 6)
             bw = 54 if self.d["alto"] < 90 else 66
-            barra(surf, x - bw / 2, tope - 8, bw, 7, max(0, self.vida / self.max), COLOR_EQUIPO[self.equipo])
+            barra(surf, self.x - bw / 2, tope - 8, bw, 7, max(0, self.vida / self.max), COLOR_EQUIPO[self.equipo])
 
 
 # ── Oponente (CPU) ───────────────────────────────────────────────────────────
@@ -680,6 +964,11 @@ class Juego:
         self.anim = 0.0
         self.reiniciar()
 
+    def sonar(self, nombre, vol=1.0):
+        self.rec.snd(nombre, vol)
+
+    BOTON_SONIDO = (W - 38, 36)
+
     def reiniciar(self):
         self.unidades, self.proyectiles = [], []
         self.particulas, self.efectos, self.textos = [], [], []
@@ -694,6 +983,10 @@ class Juego:
 
     # Entrada
     def click(self, pos):
+        if math.hypot(pos[0] - self.BOTON_SONIDO[0], pos[1] - self.BOTON_SONIDO[1]) < 24:
+            self.rec.snd.alternar()
+            return
+        self.rec.snd.tocar_musica()
         if self.estado == "inicio":
             self.estado = "jugando"
             return
@@ -719,8 +1012,10 @@ class Juego:
             self.seleccion = None
         elif self.horchata[0] >= PERSONAJES[ORDEN[i]]["costo"]:
             self.seleccion = i
+            self.sonar("carta", 0.6)
         else:
             self.aviso = ("Te falta fresco de horchata", 1.2)
+            self.sonar("sin_horchata", 0.6)
 
     def tecla(self, key):
         if key == pygame.K_r:
@@ -728,6 +1023,8 @@ class Juego:
             self.estado = "jugando"
         elif key == pygame.K_ESCAPE:
             self.seleccion = None
+        elif key == pygame.K_m:
+            self.rec.snd.alternar()
         elif self.estado == "jugando" and pygame.K_1 <= key <= pygame.K_4:
             self.elegir(key - pygame.K_1)
         elif self.estado != "jugando" and key in (pygame.K_SPACE, pygame.K_RETURN):
@@ -739,6 +1036,7 @@ class Juego:
             return False
         self.horchata[equipo] -= costo
         self.unidades.append(Unidad(clave, equipo, x, y))
+        self.sonar(PERSONAJES[clave]["voz"], 0.8 if equipo == 0 else 0.55)
         return True
 
     # Lógica
@@ -780,6 +1078,10 @@ class Juego:
             u.aparece = 0
         self.estado = "fin"
         self.ganador = ganador
+        if ganador == 0:
+            self.sonar("victoria")
+        elif ganador == 1:
+            self.sonar("derrota")
         self.seleccion = None
         self.t_fin = 0.0
 
@@ -834,9 +1136,10 @@ class Juego:
         mins, segs = divmod(int(math.ceil(self.tiempo)), 60)
         color = (255, 120, 100) if self.tiempo < 30 else COL["blanco"]
         txt.dibujar(surf, f"{mins}:{segs:02d}", 52, color, (W // 2, 38))
-        txt.dibujar(surf, "Rival (CPU)", 26, COL["rival"], (W - 190, 30), "midright")
-        dibujar_taza(surf, W - 160, 34, 22)
-        txt.dibujar(surf, f"{int(self.horchata[1])}", 30, COL["blanco"], (W - 134, 36), "midleft")
+        txt.dibujar(surf, "Rival (CPU)", 26, COL["rival"], (W - 220, 30), "midright")
+        dibujar_taza(surf, W - 190, 34, 22)
+        txt.dibujar(surf, f"{int(self.horchata[1])}", 30, COL["blanco"], (W - 164, 36), "midleft")
+        dibujar_bocina(surf, *self.BOTON_SONIDO, self.rec.snd.mudo)
 
     def draw_panel(self, surf, mouse):
         rec, txt = self.rec, self.rec.txt
@@ -887,7 +1190,7 @@ class Juego:
         # Ayuda
         ax = rect_carta(len(ORDEN) - 1).right + 30
         lineas = ["Cómo jugar:", "1. Tocá una carta", "2. Tocá tu lado (verde)",
-                  "Teclas 1-4: cartas", "R: reiniciar"]
+                  "Teclas 1-4: cartas", "R: reiniciar  ·  M: sonido"]
         if self.seleccion is not None:
             d = PERSONAJES[ORDEN[self.seleccion]]
             lineas = [d["nombre"], d["rol"], f"Vida {d['vida']}  ·  Daño {d['dano']}",
@@ -940,6 +1243,10 @@ class Juego:
 
 # ── Bucle principal (async para que también corra en el navegador) ───────────
 async def main():
+    try:
+        pygame.mixer.pre_init(44100, -16, 2, 512)
+    except Exception:
+        pass
     pygame.init()
     pantalla = pygame.display.set_mode((W, H))
     pygame.display.set_caption("Juego de cartas — prototipo")

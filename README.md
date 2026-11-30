@@ -9,10 +9,15 @@ El Salvador. Para jugar cartas se usa **Fresco de Horchata**.
 
 | Personaje | Costo | Vida | Daño | Rol |
 |-----------|:----:|:----:|:----:|-----|
-| El Cipitío | 2 | 300 | 55 | Rápido y travieso |
-| La Siguanaba | 4 | 480 | 85 | Lanza fuego verde a distancia que frena al enemigo |
-| El Cadejo Negro | 5 | 1100 | 120 | Tanque brutal |
-| Don Lencho | 3 | 520 | 105 | Machetazo pesado |
+| El Cipitío | 2 | 300 | 55 | Tira puñados de ceniza que **ciegan** (el cegado falla la mitad de sus golpes) |
+| La Siguanaba | 4 | 480 | 85 | Lanza fuego verde a distancia que **frena** al enemigo |
+| El Cadejo Negro | 5 | 1100 | 120 | Tanque: da dos zarpazos seguidos |
+| Don Lencho | 3 | 520 | 66 | Machetazos rápidos, como talando un árbol |
+
+Cada personaje tiene su forma de moverse: el Cipitío va dando saltitos, la
+Siguanaba flota, el Cadejo galopa agachado y Don Lencho camina meciéndose.
+
+Video de una pelea (con sonido): [docs/pelea.mp4](docs/pelea.mp4)
 
 ## Reglas
 
@@ -32,6 +37,7 @@ El Salvador. Para jugar cartas se usa **Fresco de Horchata**.
 | Soltar personaje | Tocar tu lado del campo | — |
 | Cancelar | Tocar la carta otra vez | ESC |
 | Reiniciar | — | R |
+| Sonido sí / no | Botón de la bocina (arriba a la derecha) | M |
 
 ## Opción A — Jugar en el navegador
 
@@ -71,15 +77,27 @@ python main.py
 main.py                  el juego completo
 assets/images/           bocetos originales (Leonardo AI)
 assets/sprites/          personajes recortados con fondo transparente (los usa el juego)
+assets/sounds/           efectos y música (.ogg)
 tools/preparar_sprites.py  convierte un boceto nuevo en sprite
+tools/generar_sonidos.py   genera todos los sonidos y la música por síntesis
 tools/capturas.py        corre una partida simulada y guarda capturas en docs/capturas/
+tools/video.py           graba docs/pelea.mp4 con imagen y sonido del juego real
+pygbag.ini               qué carpetas NO se meten en la versión web (para que cargue rápido)
 ```
 
 ### Agregar un personaje nuevo
 
 1. Guardá el boceto con fondo blanco en `assets/images/<nombre>.jpg`.
 2. Corré `python tools/preparar_sprites.py` (crea `assets/sprites/<nombre>.png`).
-3. Agregá sus datos en `PERSONAJES` y su nombre en `ORDEN` dentro de `main.py`.
+3. Agregá sus datos en `PERSONAJES` y su nombre en `ORDEN` dentro de `main.py`,
+   incluyendo cómo camina (`andar`), cómo ataca (`ataque`) y sus poses de
+   ataque (`cuadros`).
+
+### Sonidos
+
+Todos los sonidos y la música (un lazo tipo cumbia con marimba) se generan por
+código con `tools/generar_sonidos.py`, sin grabaciones de terceros, así que no
+hay problemas de derechos de autor.
 
 ## Pendiente
 
@@ -88,5 +106,6 @@ tools/capturas.py        corre una partida simulada y guarda capturas en docs/ca
 - Más personajes: Niña Mari, la Pupusa Loca, Carmelo, el Bolo del Parque,
   Juan el Albañil, la Llorona, la Carreta Chillona…
 - Mapas de lugares reales (Parque Central de Santa Ana, centro de San Salvador).
-- Sonidos y música.
+- Casitas de defensa para que las partidas no se decidan en el primer choque.
+- Mazo de 6 cartas (4 en la mano).
 - Multijugador en línea.
