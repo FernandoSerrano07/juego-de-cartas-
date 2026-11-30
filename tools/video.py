@@ -80,12 +80,12 @@ def main():
     j.cpu.espera = 1e9                      # la CPU no juega: armamos la escena a mano
     j.horchata = [20.0, 20.0]
 
-    cy = juego.CENTRO_Y
+    av = juego.y_avance
     # Dos parejas separadas para que se vea bien cada ataque
-    j.desplegar("lencho", 0, 500, cy - 70)
-    j.desplegar("cadejo", 1, 790, cy - 70)
-    j.desplegar("cipitio", 0, 470, cy + 120)
-    j.desplegar("siguanaba", 1, 850, cy + 120)
+    j.desplegar("lencho", 0, 200, av(0.24))
+    j.desplegar("cadejo", 1, 200, av(0.74))
+    j.desplegar("cipitio", 0, 520, av(0.2))
+    j.desplegar("siguanaba", 1, 520, av(0.84))
 
     carpeta = Path(tempfile.mkdtemp())
     for n in range(SEGUNDOS * FPS):
@@ -99,7 +99,7 @@ def main():
     armar_audio(eventos, SEGUNDOS, audio)
     destino = RAIZ / "docs" / "pelea.mp4"
     subprocess.run(["ffmpeg", "-y", "-loglevel", "error", "-framerate", str(FPS), "-i", str(carpeta / "%04d.png"),
-                    "-i", str(audio), "-vf", "scale=960:-2", "-c:v", "libx264", "-preset", "veryfast",
+                    "-i", str(audio), "-vf", "scale=540:-2", "-c:v", "libx264", "-preset", "veryfast",
                     "-pix_fmt", "yuv420p", "-c:a", "aac", "-b:a", "96k", "-shortest", str(destino)], check=True)
     print("sonidos en el video:", len(eventos))
     print("video:", destino.relative_to(RAIZ), f"({destino.stat().st_size // 1024} KB)")

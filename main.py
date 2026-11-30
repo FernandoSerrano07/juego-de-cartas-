@@ -19,15 +19,18 @@ sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))     # para encont
 import progreso  # noqa: E402
 
 # ── Ajustes generales ────────────────────────────────────────────────────────
-W, H = 1280, 720
+W, H = 720, 1280                # vertical, como un teléfono parado
 FPS = 60
 BASE = os.path.dirname(os.path.abspath(__file__))
 
-CAMPO_TOP = 96                 # debajo de la barra superior
-CAMPO_BOT = H - 196            # encima del panel de cartas
+BARRA = 84                     # alto de la barra de arriba
+CAMPO_TOP = BARRA              # el campo empieza debajo de la barra
+CAMPO_BOT = 1000               # y termina encima del panel de cartas
 CENTRO_Y = (CAMPO_TOP + CAMPO_BOT) // 2
+LARGO = CAMPO_BOT - CAMPO_TOP  # largo del campo (tu casa abajo, la del rival arriba)
 Y_MIN = CAMPO_TOP + 110        # hasta dónde pueden subir los pies de una unidad
-Y_MAX = CAMPO_BOT - 12
+Y_MAX = CAMPO_BOT - 10
+X_MIN, X_MAX = 34, W - 34
 
 HORCHATA_INICIAL = 5.0
 HORCHATA_MAX = 10.0
@@ -132,20 +135,20 @@ FRASES_PERDER = ["¡Puchica!", "¡Ni modo!", "¡Púchica, casi!"]
 
 # ── Posiciones de los botones de las pantallas ──────────────────────────────
 def rect_arena(i):
-    return pygame.Rect(110 + i * 360, 406, 340, 164)
+    return pygame.Rect(20, 396 + i * 158, W - 40, 146)
 
 
-BTN_PERSONAJES = pygame.Rect(40, 596, 250, 96)
-BTN_MISIONES = pygame.Rect(306, 596, 250, 96)
-BTN_CANTAROS = pygame.Rect(572, 596, 250, 96)
-BTN_PELEAR = pygame.Rect(850, 586, 390, 116)
-BTN_VOLVER = pygame.Rect(30, 640, 210, 62)
-BTN_FIN_ABRIR = pygame.Rect(W // 2 - 330, 616, 310, 72)
-BTN_FIN_SEGUIR = pygame.Rect(W // 2 + 20, 616, 310, 72)
+BTN_PERSONAJES = pygame.Rect(20, 886, 216, 100)
+BTN_MISIONES = pygame.Rect(252, 886, 216, 100)
+BTN_CANTAROS = pygame.Rect(484, 886, 216, 100)
+BTN_PELEAR = pygame.Rect(20, 1010, W - 40, 140)
+BTN_VOLVER = pygame.Rect(20, 1196, 230, 68)
+BTN_FIN_ABRIR = pygame.Rect(20, 1090, 330, 90)
+BTN_FIN_SEGUIR = pygame.Rect(370, 1090, 330, 90)
 
 
 def rect_ficha(i):
-    return pygame.Rect(48 + i * 300, 96, 280, 420)
+    return pygame.Rect(20 + (i % 2) * 350, 100 + (i // 2) * 448, 330, 430)
 
 
 def rect_mejorar(i):
@@ -154,27 +157,27 @@ def rect_mejorar(i):
 
 
 def rect_mision(i):
-    return pygame.Rect(140, 96 + i * 118, 1000, 104)
+    return pygame.Rect(20, 104 + i * 196, W - 40, 176)
 
 
 def rect_cobrar(i):
     r = rect_mision(i)
-    return pygame.Rect(r.right - 210, r.y + 26, 190, 52)
+    return pygame.Rect(r.right - 210, r.bottom - 74, 190, 56)
 
 
 def rect_slot(i):
-    return pygame.Rect(90 + i * 280, 140, 260, 380)
+    return pygame.Rect(20 + (i % 2) * 350, 104 + (i // 2) * 424, 330, 404)
 
 
 def rect_abrir(i):
     r = rect_slot(i)
-    return pygame.Rect(r.x + 25, r.bottom - 72, r.w - 50, 54)
+    return pygame.Rect(r.x + 30, r.bottom - 78, r.w - 60, 58)
 
 
-# Panel de cartas
-CARTA_W, CARTA_H, CARTA_SEP = 118, 158, 14
-CARTAS_X = 470
-CARTAS_Y = CAMPO_BOT + 22
+# Panel de cartas (abajo)
+CARTA_W, CARTA_H, CARTA_SEP = 162, 196, 12
+CARTAS_X = (W - 4 * CARTA_W - 3 * CARTA_SEP) // 2
+CARTAS_Y = CAMPO_BOT + 72
 
 
 def rect_carta(i):
@@ -182,11 +185,17 @@ def rect_carta(i):
 
 
 def zona_valida(equipo, x, y):
-    if not (Y_MIN <= y <= Y_MAX):
+    """Cada quien suelta personajes en su mitad: vos abajo, el rival arriba."""
+    if not (X_MIN <= x <= X_MAX and Y_MIN <= y <= Y_MAX):
         return False
     if equipo == 0:
-        return 150 <= x <= W // 2 - 20
-    return W // 2 + 20 <= x <= W - 150
+        return y >= CENTRO_Y + 20
+    return y <= CENTRO_Y - 20
+
+
+def y_avance(avance):
+    """Altura en el campo según qué tan lejos de TU casa (0 = tu casa, 1 = la del rival)."""
+    return CAMPO_BOT - avance * LARGO
 
 
 # ── Texto (con borde y caché) ────────────────────────────────────────────────
@@ -340,13 +349,13 @@ def barra(surf, x, y, w, h, ratio, color, fondo=(30, 22, 18)):
 
 
 def marco(s):
-    """Barra superior y panel inferior, iguales en todos los escenarios."""
-    for y in range(CAMPO_TOP + 10, CAMPO_BOT, 22):                 # línea del centro
-        pygame.draw.line(s, (235, 235, 220), (W // 2, y), (W // 2, y + 10), 2)
-    pygame.draw.rect(s, COL["hud"], (0, 0, W, CAMPO_TOP - 24))
+    """Barra de arriba y panel de abajo, iguales en todos los escenarios."""
+    for x in range(10, W, 22):                                      # línea del centro
+        pygame.draw.line(s, (235, 235, 220), (x, CENTRO_Y), (x + 10, CENTRO_Y), 2)
+    pygame.draw.rect(s, COL["hud"], (0, 0, W, CAMPO_TOP))
     pygame.draw.rect(s, COL["panel"], (0, CAMPO_BOT, W, H - CAMPO_BOT))
     pygame.draw.line(s, COL["dorado"], (0, CAMPO_BOT), (W, CAMPO_BOT), 3)
-    pygame.draw.line(s, COL["dorado"], (0, CAMPO_TOP - 24), (W, CAMPO_TOP - 24), 2)
+    pygame.draw.line(s, COL["dorado"], (0, CAMPO_TOP), (W, CAMPO_TOP), 2)
     return s
 
 
@@ -354,45 +363,42 @@ def crear_fondo(imagen=None):
     s = pygame.Surface((W, H))
     if imagen is not None:
         s.fill(COL["hud"])
-        s.blit(imagen, (0, CAMPO_TOP - 24))
+        s.blit(imagen, (0, CAMPO_TOP))
         return marco(s)
     rng = random.Random(3)
     s.fill(COL["pasto"])
-    for i in range(0, W, 80):
-        if (i // 80) % 2:
-            pygame.draw.rect(s, COL["pasto2"], (i, CAMPO_TOP, 80, CAMPO_BOT - CAMPO_TOP))
+    for i, y in enumerate(range(CAMPO_TOP, CAMPO_BOT, 80)):
+        if i % 2:
+            pygame.draw.rect(s, COL["pasto2"], (0, y, W, 80))
     # Florecitas
     for _ in range(140):
         x = rng.randint(0, W)
-        y = rng.randint(CAMPO_TOP + 40, CAMPO_BOT - 6)
-        if abs(y - CENTRO_Y) < 60:
+        y = rng.randint(CAMPO_TOP + 6, CAMPO_BOT - 6)
+        if abs(x - W // 2) < 70:
             continue
         c = rng.choice([(250, 230, 90), (250, 250, 250), (240, 120, 160), (120, 190, 80)])
         pygame.draw.circle(s, c, (x, y), rng.choice([2, 2, 3]))
-    # Camino de tierra
-    arriba, abajo = [], []
-    for x in range(0, W + 41, 40):
-        ola = math.sin(x / 140) * 6
-        arriba.append((x, CENTRO_Y - 48 + ola))
-        abajo.append((x, CENTRO_Y + 48 + ola * 0.6))
-    pygame.draw.polygon(s, COL["camino"], arriba + abajo[::-1])
-    pygame.draw.lines(s, COL["camino_borde"], False, arriba, 4)
-    pygame.draw.lines(s, COL["camino_borde"], False, abajo, 4)
-    for _ in range(70):
-        x = rng.randint(0, W)
-        y = rng.randint(CENTRO_Y - 38, CENTRO_Y + 38)
+    # Camino de tierra de abajo hacia arriba
+    izq, der = [], []
+    for y in range(CAMPO_TOP - 40, CAMPO_BOT + 41, 40):
+        ola = math.sin(y / 140) * 8
+        izq.append((W // 2 - 62 + ola, y))
+        der.append((W // 2 + 62 + ola * 0.6, y))
+    pygame.draw.polygon(s, COL["camino"], izq + der[::-1])
+    pygame.draw.lines(s, COL["camino_borde"], False, izq, 4)
+    pygame.draw.lines(s, COL["camino_borde"], False, der, 4)
+    for _ in range(80):
+        x = rng.randint(W // 2 - 50, W // 2 + 40)
+        y = rng.randint(CAMPO_TOP, CAMPO_BOT)
         pygame.draw.ellipse(s, (182, 150, 106), (x, y, rng.randint(6, 14), rng.randint(4, 8)))
-    # Árboles en la orilla de arriba
-    for x in range(40, W, 130):
-        x += rng.randint(-20, 20)
-        y = CAMPO_TOP + rng.randint(4, 16)
-        pygame.draw.rect(s, (96, 64, 40), (x - 5, y, 10, 26))
-        for dx, dy, r, c in ((-16, -4, 22, (44, 96, 46)), (16, -4, 22, (44, 96, 46)),
-                             (0, -18, 26, (54, 112, 52)), (-6, -24, 12, (78, 140, 70))):
-            pygame.draw.circle(s, c, (x + dx, y + dy), r)
-    # Seto de abajo
-    for x in range(0, W, 26):
-        pygame.draw.circle(s, (52, 106, 50), (x + 13, CAMPO_BOT + 2), 16)
+    # Árboles a los lados
+    for y in range(CAMPO_TOP + 60, CAMPO_BOT, 150):
+        for x in (rng.randint(14, 40), W - rng.randint(14, 40)):
+            yy = y + rng.randint(-20, 20)
+            pygame.draw.rect(s, (96, 64, 40), (x - 5, yy, 10, 26))
+            for dx, dy, r, c in ((-16, -4, 22, (44, 96, 46)), (16, -4, 22, (44, 96, 46)),
+                                 (0, -18, 26, (54, 112, 52)), (-6, -24, 12, (78, 140, 70))):
+                pygame.draw.circle(s, c, (x + dx, yy + dy), r)
     return marco(s)
 
 
@@ -462,6 +468,7 @@ class Recursos:
         self.cache_pose = {}
         self.retratos, self.grandes, self.sombras = {}, {}, {}
         self.medianos, self.siluetas, self.retratos_gris = {}, {}, {}
+        self.chicos, self.siluetas_chicas = {}, {}
         for clave, d in PERSONAJES.items():
             ruta = os.path.join(BASE, "assets", "sprites", f"{clave}.png")
             img = pygame.image.load(ruta).convert_alpha()
@@ -476,13 +483,17 @@ class Recursos:
             fantasma.set_alpha(150)
             self.fantasmas[clave] = fantasma
 
-            rh = 100
+            rh = 136
             rw = round(iw * rh / ih)
-            if rw > 108:
-                rw, rh = 108, round(ih * 108 / iw)
+            if rw > 150:
+                rw, rh = 150, round(ih * 150 / iw)
             self.retratos[clave] = pygame.transform.smoothscale(img, (rw, rh))
             self.grandes[clave] = pygame.transform.smoothscale(img, (round(iw * 200 / ih), 200))
             self.medianos[clave] = pygame.transform.smoothscale(img, (round(iw * 170 / ih), 170))
+            self.chicos[clave] = pygame.transform.smoothscale(img, (round(iw * 130 / ih), 130))
+            silueta_chica = self.chicos[clave].copy()
+            silueta_chica.fill((24, 20, 18, 255), special_flags=pygame.BLEND_RGBA_MIN)
+            self.siluetas_chicas[clave] = silueta_chica
             silueta = self.medianos[clave].copy()
             silueta.fill((24, 20, 18, 255), special_flags=pygame.BLEND_RGBA_MIN)
             self.siluetas[clave] = silueta
@@ -495,22 +506,22 @@ class Recursos:
             self.sombras[clave] = sombra
 
         self.fondos, self.miniaturas = {}, {}
-        alto_campo = CAMPO_BOT - (CAMPO_TOP - 24)
+        alto_campo = CAMPO_BOT - CAMPO_TOP
         for clave, _, _ in ESCENARIOS:
             ruta = os.path.join(BASE, "assets", "escenarios", f"{clave}.jpg")
             imagen = pygame.image.load(ruta).convert() if os.path.exists(ruta) else None
             fondo = crear_fondo(imagen)
             self.fondos[clave] = fondo
-            campo = fondo.subsurface((0, CAMPO_TOP - 24, W, alto_campo))
-            self.miniaturas[clave] = pygame.transform.smoothscale(campo, (300, 106))
+            campo = fondo.subsurface((0, CAMPO_TOP, W, alto_campo))
+            self.miniaturas[clave] = pygame.transform.smoothscale(campo, (100, round(100 * alto_campo / W)))
         self.velo = pygame.Surface((W, H), pygame.SRCALPHA)
         self.velo.fill((10, 6, 4, 170))
         alto_campo = CAMPO_BOT - CAMPO_TOP
-        self.zona_ok = pygame.Surface((W // 2, alto_campo), pygame.SRCALPHA)
+        self.zona_ok = pygame.Surface((W, CAMPO_BOT - CENTRO_Y), pygame.SRCALPHA)
         self.zona_ok.fill((90, 230, 110, 45))
-        self.zona_no = pygame.Surface((W // 2, alto_campo), pygame.SRCALPHA)
+        self.zona_no = pygame.Surface((W, CENTRO_Y - CAMPO_TOP), pygame.SRCALPHA)
         self.zona_no.fill((200, 40, 40, 55))
-        self.noche = pygame.Surface((W, CAMPO_BOT - CAMPO_TOP + 24), pygame.SRCALPHA)
+        self.noche = pygame.Surface((W, CAMPO_BOT - CAMPO_TOP), pygame.SRCALPHA)
         self.noche.fill((20, 20, 70, 90))
         self.velo_claro = pygame.Surface((W, H), pygame.SRCALPHA)
         self.velo_claro.fill((10, 6, 4, 120))
@@ -811,8 +822,8 @@ class Torre:
 
     def __init__(self, equipo):
         self.equipo = equipo
-        self.x = 100 if equipo == 0 else W - 100
-        self.y = CENTRO_Y + 30          # base de la casa
+        self.x = W // 2
+        self.y = CAMPO_BOT - 26 if equipo == 0 else CAMPO_TOP + 172     # base de la casa
         self.vida = self.max = TORRE_VIDA
         self.temblor = 0.0
         self.cd = 0.0
@@ -886,9 +897,10 @@ class Torre:
         pygame.draw.line(surf, (60, 40, 30), (asta, y - 114), (asta, y - 160), 3)
         sentido = 1 if self.equipo == 0 else -1
         pygame.draw.polygon(surf, col, [(asta, y - 160), (asta + 30 * sentido, y - 152), (asta, y - 144)])
-        # Vida
-        barra(surf, x - 60, y - 182, 120, 12, self.vida / self.max, col)
-        txt.dibujar(surf, f"{self.vida}", 22, COL["blanco"], (x, y - 194))
+        # Vida (la tuya arriba del techo, la del rival debajo de su casa)
+        by = y - 182 if self.equipo == 0 else y + 22
+        barra(surf, x - 60, by, 120, 12, self.vida / self.max, col)
+        txt.dibujar(surf, f"{self.vida}", 22, COL["blanco"], (x - 78, by + 6), "midright")
 
 
 # ── Unidades ─────────────────────────────────────────────────────────────────
@@ -906,7 +918,8 @@ class Unidad:
         mult = progreso.multiplicador(nivel)
         self.vida = self.max = round(d["vida"] * mult)
         self.fuerza = mult * potencia
-        self.dir = 1 if equipo == 0 else -1
+        self.dir = 1 if equipo == 0 else -1        # hacia dónde mira (para voltear el dibujo)
+        self.adelante = -1 if equipo == 0 else 1   # vos atacás hacia arriba, el rival hacia abajo
         self.cd = 0.3
         self.anim = random.uniform(0, 6)
         self.flash = self.lento = self.ciego = 0.0
@@ -926,7 +939,7 @@ class Unidad:
         return self.x, self.y - self.d["alto"] * 0.5
 
     def punto_mano(self):
-        return self.x + self.dir * self.d["alto"] * 0.3, self.y - self.d["alto"] * 0.65
+        return self.x + self.dir * self.d["alto"] * 0.15, self.y - self.d["alto"] * 0.65 + self.adelante * 10
 
     def buscar(self, juego):
         mejor, mejor_d = None, VISION
@@ -1071,6 +1084,7 @@ class Unidad:
                     empuje = (34 - dd) * 3 * dt
                     self.x += ox / dd * empuje
                     self.y += oy / dd * empuje
+        self.x = max(X_MIN, min(X_MAX, self.x))
         self.y = max(Y_MIN, min(Y_MAX, self.y))
         return True
 
@@ -1137,15 +1151,15 @@ class Unidad:
         if self.aparece > 0:
             k = self.aparece / self.APARECE
             caida = -k * k * 180
-        fx = self.x + dx * self.dir
-        fy = self.y + dy - alzar + caida
+        fx = self.x + dx * self.dir * 0.2
+        fy = self.y + dy - alzar + caida + dx * self.adelante
 
         # Sombra (más chica cuanto más alto va)
         sombra = rec.sombras[self.clave]
         enc = max(0.45, 1 - (alzar - dy) / 70)
         if enc < 0.98:
             sombra = pygame.transform.scale(sombra, (max(1, int(sombra.get_width() * enc)), sombra.get_height()))
-        surf.blit(sombra, sombra.get_rect(center=(int(self.x + dx * self.dir), int(self.y))))
+        surf.blit(sombra, sombra.get_rect(center=(int(fx), int(self.y + dx * self.adelante))))
         if self.muriendo is None and self.aparece <= 0:
             sw = rec.sombras[self.clave].get_width()
             pygame.draw.ellipse(surf, COLOR_EQUIPO[self.equipo], (self.x - sw / 2, self.y - 8, sw, 16), 3)
@@ -1190,14 +1204,14 @@ class CPU:
             return
         if juego.horchata[1] < PERSONAJES[self.siguiente]["costo"]:
             return
-        amenazas = [u for u in juego.unidades if u.equipo == 0 and u.viva and u.x > W * 0.42]
+        amenazas = [u for u in juego.unidades if u.equipo == 0 and u.viva and u.y < y_avance(0.42)]
         if amenazas:
-            objetivo = min(amenazas, key=lambda u: W - u.x)
-            x = self.rng.uniform(W * 0.62, W * 0.74)
-            y = max(Y_MIN, min(Y_MAX, objetivo.y + self.rng.uniform(-30, 30)))
+            objetivo = min(amenazas, key=lambda u: u.y)       # el que más se acercó a su casa
+            y = self.rng.uniform(y_avance(0.74), y_avance(0.62))
+            x = max(X_MIN, min(X_MAX, objetivo.x + self.rng.uniform(-40, 40)))
         else:
-            x = self.rng.uniform(W * 0.68, W - 170)
-            y = self.rng.uniform(Y_MIN + 10, Y_MAX - 20)
+            y = self.rng.uniform(max(Y_MIN + 10, y_avance(0.86)), y_avance(0.68))
+            x = self.rng.uniform(X_MIN + 40, X_MAX - 40)
         juego.desplegar(self.siguiente, 1, x, y)
         # Para que sea parejo, la CPU solo usa los personajes que el jugador ya desbloqueó
         self.siguiente = self.rng.choice([k for k in ORDEN if juego.prog.personaje_abierto(k)])
@@ -1208,7 +1222,7 @@ class CPU:
 class Juego:
     """Estados: menu, personajes, misiones, cantaros, abriendo, jugando, fin."""
 
-    BOTON_SONIDO = (W - 38, 36)
+    BOTON_SONIDO = (W - 36, 30)
 
     def __init__(self, recursos, semilla=None, prog=None):
         self.rec = recursos
@@ -1257,7 +1271,7 @@ class Juego:
                                      "jugadas_cipitio", "jugadas_lencho", "jugadas_siguanaba", "jugadas_cadejo")}
         self.resumen = None
         self.evento = progreso.evento_activo()
-        self.nivel_cpu = progreso.nivel_cpu(self.prog.copas)
+        self.nivel_cpu = progreso.nivel_cpu(self.prog.copas, self.prog.nivel_promedio())
         self.frase_final = ""
 
     # Entrada ───────────────────────────────────────────────────────────────
@@ -1524,7 +1538,7 @@ class Juego:
         self.t_cuete -= dt
         if self.t_cuete <= 0:
             self.t_cuete = random.uniform(cada * 0.6, cada * 1.3)
-            self.cuetes.append(Cuete(random.uniform(120, W - 120), random.uniform(110, 330)))
+            self.cuetes.append(Cuete(random.uniform(80, W - 80), random.uniform(160, 420)))
 
     def terminar(self, ganador):
         for u in self.unidades:          # que nadie quede congelado cayendo del cielo
@@ -1574,14 +1588,14 @@ class Juego:
                 for p in self.particulas:
                     p.draw(surf)
             if self.aviso:
-                txt.dibujar(surf, self.aviso[0], 34, (255, 210, 130), (W // 2, 572 if self.estado == "menu" else 600))
+                txt.dibujar(surf, self.aviso[0], 30, (255, 210, 130), (W // 2, 862 if self.estado == "menu" else 1170))
             return
 
         if self.evento and self.evento.get("noche"):
-            surf.blit(rec.noche, (0, CAMPO_TOP - 24))
+            surf.blit(rec.noche, (0, CAMPO_TOP))
         if self.seleccion is not None:
-            surf.blit(rec.zona_ok, (0, CAMPO_TOP))
-            surf.blit(rec.zona_no, (W // 2, CAMPO_TOP))
+            surf.blit(rec.zona_ok, (0, CENTRO_Y))
+            surf.blit(rec.zona_no, (0, CAMPO_TOP))
 
         cosas = self.torres + self.unidades
         cosas.sort(key=lambda c: c.y)
@@ -1609,11 +1623,13 @@ class Juego:
         self.draw_panel(surf, mouse)
 
         if not self.unidades and self.seleccion is None and self.estado == "jugando" and self.tiempo > DURACION - 12:
-            txt.dibujar(surf, "Elegí una carta y tocá tu lado del campo", 34, COL["blanco"], (W // 2, CAMPO_TOP + 40))
+            txt.dibujar(surf, "Elegí una carta y tocá", 32, COL["blanco"], (W // 2, CENTRO_Y + 50))
+            txt.dibujar(surf, "tu lado del campo (abajo)", 32, COL["blanco"], (W // 2, CENTRO_Y + 88))
         if self.aviso:
-            txt.dibujar(surf, self.aviso[0], 34, (255, 200, 120), (W // 2, CAMPO_BOT - 30))
+            txt.dibujar(surf, self.aviso[0], 30, (255, 200, 120), (W // 2, CENTRO_Y))
         if self.final_lento > 0:
-            txt.dibujar(surf, "¡SE CAYÓ LA CASA!", 80, COL["dorado"], (W // 2, CENTRO_Y - 40), grosor=4)
+            txt.dibujar(surf, "¡SE CAYÓ", 90, COL["dorado"], (W // 2, CENTRO_Y - 50), grosor=4)
+            txt.dibujar(surf, "LA CASA!", 90, COL["dorado"], (W // 2, CENTRO_Y + 40), grosor=4)
 
         if self.temblor > 0:
             f = self.fuerza_temblor * min(1.0, self.temblor / 0.15)
@@ -1632,74 +1648,87 @@ class Juego:
 
     def draw_barra_menu(self, surf, titulo):
         txt = self.rec.txt
-        pygame.draw.rect(surf, (16, 12, 10), (0, 0, W, 72))
-        pygame.draw.line(surf, COL["dorado"], (0, 72), (W, 72), 2)
-        txt.dibujar(surf, titulo, 42, COL["dorado"], (24, 30), "midleft")
+        pygame.draw.rect(surf, (16, 12, 10), (0, 0, W, 92))
+        pygame.draw.line(surf, COL["dorado"], (0, 92), (W, 92), 2)
+        txt.dibujar(surf, titulo, 40, COL["dorado"], (20, 30), "midleft")
         d = self.prog.d
-        txt.dibujar(surf, f"Récord: {d['record_copas']} copas  ·  Mejor racha: {d['mejor_racha']}  ·  "
-                          f"Victorias: {d['victorias']}", 21, COL["gris"], (24, 58), "midleft", borde=None)
-        dibujar_copa(surf, W - 400, 34, 34)
-        txt.dibujar(surf, str(self.prog.copas), 36, COL["blanco"], (W - 374, 36), "midleft")
-        dibujar_moneda(surf, W - 240, 36, 34)
-        txt.dibujar(surf, str(self.prog.monedas), 36, COL["blanco"], (W - 214, 36), "midleft")
+        txt.dibujar(surf, f"Récord {d['record_copas']}  ·  Racha {d['mejor_racha']}  ·  Victorias {d['victorias']}",
+                    20, COL["gris"], (20, 68), "midleft", borde=None)
+        dibujar_copa(surf, W - 248, 66, 28)
+        txt.dibujar(surf, str(self.prog.copas), 32, COL["blanco"], (W - 226, 68), "midleft")
+        dibujar_moneda(surf, W - 126, 68, 28)
+        txt.dibujar(surf, str(self.prog.monedas), 32, COL["blanco"], (W - 104, 68), "midleft")
         dibujar_bocina(surf, *self.BOTON_SONIDO, self.rec.snd.mudo)
+
+    CONSEJOS = ["La Siguanaba frena a los enemigos con su fuego verde",
+                "Al que el Cipitío ciega con ceniza falla la mitad de sus golpes",
+                "Las casas tiran piedras: no mandés a un personaje solo",
+                "Con las cartas de los cántaros subís de nivel a tus personajes",
+                "El Cadejo Negro aguanta mucho: ponelo adelante de los demás",
+                "Completá las 3 misiones del día y ganás un cántaro pintado"]
 
     def draw_menu(self, surf, mouse):
         rec, txt = self.rec, self.rec.txt
         self.draw_barra_menu(surf, "JUEGO DE CARTAS")
         # Evento
         if self.evento:
-            r = pygame.Rect(W // 2 - 420, 82, 840, 40)
-            pygame.draw.rect(surf, (120, 30, 40), r, border_radius=20)
-            pygame.draw.rect(surf, COL["dorado"], r, 2, border_radius=20)
-            txt.dibujar(surf, f"{self.evento['nombre']}: {self.evento['texto']}", 26, COL["dorado"], r.center, borde=None)
+            r = pygame.Rect(20, 104, W - 40, 42)
+            pygame.draw.rect(surf, (120, 30, 40), r, border_radius=21)
+            pygame.draw.rect(surf, COL["dorado"], r, 2, border_radius=21)
+            txt.dibujar(surf, f"{self.evento['nombre']}: {self.evento['texto']}", 22, COL["dorado"], r.center, borde=None)
         else:
             ev, dias = progreso.proximo_evento()
-            txt.dibujar(surf, f"Próximo evento: {ev['nombre']} (en {dias} días)", 24, COL["gris"], (W // 2, 102), borde=None)
+            txt.dibujar(surf, f"Próximo evento: {ev['nombre']} (en {dias} días)", 22, COL["gris"], (W // 2, 125), borde=None)
         # Personajes
-        n = len(ORDEN)
         for i, clave in enumerate(ORDEN):
             d = PERSONAJES[clave]
-            cx = W // 2 + (i - (n - 1) / 2) * 270
+            cx = 90 + i * 180
             abierto = self.prog.personaje_abierto(clave)
-            img = rec.medianos[clave] if abierto else rec.siluetas[clave]
-            salto = math.sin(self.anim * 2 + i) * 5 if abierto else 0
-            surf.blit(img, img.get_rect(midbottom=(cx, 328 + salto)))
+            img = rec.chicos[clave] if abierto else rec.siluetas_chicas[clave]
+            salto = math.sin(self.anim * 2 + i) * 4 if abierto else 0
+            surf.blit(img, img.get_rect(midbottom=(cx, 306 + salto)))
+            nombre = d["nombre"].replace("El ", "").replace("La ", "")
             if abierto:
-                txt.dibujar(surf, d["nombre"], 30, COL["blanco"], (cx, 350))
-                txt.dibujar(surf, f"Nivel {self.prog.nivel(clave)}", 22, COL["horchata"], (cx, 376))
+                txt.dibujar(surf, nombre, 26, COL["blanco"], (cx, 328))
+                txt.dibujar(surf, f"Nivel {self.prog.nivel(clave)}", 20, COL["horchata"], (cx, 354))
             else:
-                dibujar_candado(surf, cx, 250, 40)
-                txt.dibujar(surf, d["nombre"], 30, COL["gris"], (cx, 350))
-                txt.dibujar(surf, f"Se abre con {progreso.DESBLOQUEO_PERSONAJES[clave]} copas", 22, COL["gris"], (cx, 376))
+                dibujar_candado(surf, cx, 250, 36)
+                txt.dibujar(surf, nombre, 26, COL["gris"], (cx, 328))
+                txt.dibujar(surf, f"{progreso.DESBLOQUEO_PERSONAJES[clave]} copas", 20, COL["gris"], (cx, 354))
         # Escenarios
         for i, (clave, lugar, ciudad) in enumerate(ESCENARIOS):
             r = rect_arena(i)
             abierto = self.prog.arena_abierta(clave)
-            pygame.draw.rect(surf, (40, 30, 22), r, border_radius=12)
-            surf.blit(rec.miniaturas[clave], (r.x + 20, r.y + 8))
-            if not abierto:
-                oscuro = pygame.Surface((300, 106), pygame.SRCALPHA)
-                oscuro.fill((0, 0, 0, 160))
-                surf.blit(oscuro, (r.x + 20, r.y + 8))
-                dibujar_candado(surf, r.centerx - 50, r.y + 60, 40)
-                dibujar_copa(surf, r.centerx + 10, r.y + 60, 30)
-                txt.dibujar(surf, str(progreso.ARENAS[clave]), 34, COL["blanco"], (r.centerx + 30, r.y + 62), "midleft")
             elegido = i == self.escenario
+            pygame.draw.rect(surf, (40, 30, 22), r, border_radius=14)
+            mini = rec.miniaturas[clave]
+            mini_r = mini.get_rect(midleft=(r.x + 12, r.centery))
+            surf.blit(mini, mini_r, pygame.Rect(0, (mini.get_height() - (r.h - 20)) // 2, mini.get_width(), r.h - 20))
+            txt.dibujar(surf, lugar, 32, COL["blanco"] if abierto else COL["gris"], (r.x + 134, r.y + 44), "midleft")
+            txt.dibujar(surf, ciudad, 24, COL["horchata"], (r.x + 134, r.y + 82), "midleft", borde=None)
+            if not abierto:
+                dibujar_candado(surf, r.x + 150, r.y + 118, 30)
+                dibujar_copa(surf, r.x + 194, r.y + 116, 26)
+                txt.dibujar(surf, f"Se abre con {progreso.ARENAS[clave]} copas", 22, COL["blanco"],
+                            (r.x + 214, r.y + 118), "midleft", borde=None)
+            elif elegido:
+                txt.dibujar(surf, "Aquí vas a pelear", 22, COL["dorado"], (r.x + 134, r.y + 118), "midleft", borde=None)
+            else:
+                txt.dibujar(surf, "Tocá para elegir", 22, COL["gris"], (r.x + 134, r.y + 118), "midleft", borde=None)
             borde = COL["dorado"] if elegido else ((200, 180, 150) if r.collidepoint(mouse) else (90, 70, 50))
-            pygame.draw.rect(surf, borde, r, 4 if elegido else 2, border_radius=12)
-            txt.dibujar(surf, lugar, 26, COL["blanco"] if abierto else COL["gris"], (r.centerx, r.y + 130), borde=None)
-            txt.dibujar(surf, ciudad, 19, COL["horchata"], (r.centerx, r.y + 150), borde=None)
+            pygame.draw.rect(surf, borde, r, 4 if elegido else 2, border_radius=14)
         # Botones
-        dibujar_boton(surf, rec.txt, BTN_PERSONAJES, "Personajes", color=(70, 120, 190), tam=32)
-        dibujar_boton(surf, rec.txt, BTN_MISIONES, "Misiones", color=(70, 150, 90), tam=32)
-        dibujar_boton(surf, rec.txt, BTN_CANTAROS, "Cántaros", color=(176, 98, 56), tam=32)
+        dibujar_boton(surf, txt, BTN_PERSONAJES, "Personajes", color=(70, 120, 190), tam=30)
+        dibujar_boton(surf, txt, BTN_MISIONES, "Misiones", color=(70, 150, 90), tam=30)
+        dibujar_boton(surf, txt, BTN_CANTAROS, "Cántaros", color=(176, 98, 56), tam=30)
         lugar = ESCENARIOS[self.escenario][1]
-        dibujar_boton(surf, rec.txt, BTN_PELEAR, "¡A PELEAR!", tam=52, sub=f"en {lugar}")
+        dibujar_boton(surf, txt, BTN_PELEAR, "¡A PELEAR!", tam=64, sub=f"en {lugar}")
         for r, n in ((BTN_PERSONAJES, self.prog.mejoras_disponibles()), (BTN_MISIONES, self.prog.misiones_listas()),
                      (BTN_CANTAROS, len(self.prog.d["cantaros"]))):
             if n:
-                dibujar_insignia(surf, txt, r.right - 8, r.y + 6, n)
+                dibujar_insignia(surf, txt, r.right - 10, r.y + 8, n)
+        consejo = self.CONSEJOS[int(self.anim / 6) % len(self.CONSEJOS)]
+        txt.dibujar(surf, consejo, 22, COL["gris"], (W // 2, 1226), borde=None)
 
     def draw_personajes(self, surf, mouse):
         rec, txt = self.rec, self.rec.txt
@@ -1715,8 +1744,8 @@ class Juego:
             txt.dibujar(surf, d["nombre"], 30, COL["blanco"], (r.centerx, r.y + 214))
             if not abierto:
                 dibujar_candado(surf, r.centerx, r.y + 110, 46)
-                txt.dibujar(surf, f"Se abre con {progreso.DESBLOQUEO_PERSONAJES[clave]} copas", 22, COL["blanco"],
-                            (r.centerx, r.y + 250), borde=None)
+                txt.dibujar(surf, f"Se abre con {progreso.DESBLOQUEO_PERSONAJES[clave]} copas", 24, COL["blanco"],
+                            (r.centerx, r.y + 256), borde=None)
                 continue
             nivel = self.prog.nivel(clave)
             mult = progreso.multiplicador(nivel)
@@ -1726,27 +1755,27 @@ class Juego:
                 tiene = self.prog.cartas(clave)
                 barra(surf, r.x + 24, r.y + 268, r.w - 48, 16, min(1.0, tiene / costo[0]),
                       (90, 200, 90) if tiene >= costo[0] else (90, 150, 220))
-                txt.dibujar(surf, f"Cartas: {tiene} / {costo[0]}", 21, COL["blanco"], (r.centerx, r.y + 298), borde=None)
+                txt.dibujar(surf, f"Cartas: {tiene} / {costo[0]}", 22, COL["blanco"], (r.centerx, r.y + 298), borde=None)
             else:
                 txt.dibujar(surf, "Nivel máximo", 22, COL["blanco"], (r.centerx, r.y + 285), borde=None)
-            txt.dibujar(surf, f"Vida {round(d['vida'] * mult)}  ·  Daño {round(d['dano'] * mult)}", 21,
+            txt.dibujar(surf, f"Vida {round(d['vida'] * mult)}  ·  Daño {round(d['dano'] * mult)}", 22,
                         COL["horchata"], (r.centerx, r.y + 324), borde=None)
-            txt.dibujar(surf, d["rol"], 20, COL["gris"], (r.centerx, r.y + 346), borde=None)
+            txt.dibujar(surf, d["rol"], 21, COL["gris"], (r.centerx, r.y + 348), borde=None)
             b = rect_mejorar(i)
             if costo:
                 dibujar_boton(surf, txt, b, f"Mejorar · {costo[1]}", self.prog.puede_mejorar(clave), tam=26)
                 if self.prog.puede_mejorar(clave):
-                    dibujar_moneda(surf, b.right - 22, b.centery, 22)
+                    dibujar_moneda(surf, b.right - 24, b.centery, 24)
             else:
                 dibujar_boton(surf, txt, b, "¡Al máximo!", False, tam=26)
         # Próximamente
-        txt.dibujar(surf, "Próximamente:", 26, COL["dorado"], (270, 548), "midleft")
-        x, y = 450, 534
+        txt.dibujar(surf, "Próximamente:", 26, COL["dorado"], (20, 1014), "midleft")
+        x, y = 20, 1034
         for nombre in progreso.PROXIMAMENTE:
             s = txt.render(nombre, 20, COL["blanco"], borde=None)
             chip = pygame.Rect(x, y, s.get_width() + 22, 30)
-            if chip.right > W - 30:
-                x, y = 270, y + 40
+            if chip.right > W - 20:
+                x, y = 20, y + 38
                 chip = pygame.Rect(x, y, s.get_width() + 22, 30)
             pygame.draw.rect(surf, (60, 46, 36), chip, border_radius=15)
             surf.blit(s, s.get_rect(center=chip.center))
@@ -1761,11 +1790,11 @@ class Juego:
             r = rect_mision(i)
             pygame.draw.rect(surf, (44, 34, 26), r, border_radius=14)
             pygame.draw.rect(surf, (90, 70, 50), r, 2, border_radius=14)
-            txt.dibujar(surf, m["texto"], 28, COL["blanco"], (r.x + 24, r.y + 30), "midleft", borde=None)
-            barra(surf, r.x + 24, r.y + 62, 520, 18, m["progreso"] / m["meta"], (90, 200, 90))
-            txt.dibujar(surf, f"{m['progreso']} / {m['meta']}", 24, COL["blanco"], (r.x + 560, r.y + 71), "midleft", borde=None)
-            dibujar_moneda(surf, r.x + 680, r.y + 52, 30)
-            txt.dibujar(surf, f"+{m['premio']}", 30, COL["dorado"], (r.x + 700, r.y + 54), "midleft", borde=None)
+            txt.dibujar(surf, m["texto"], 27, COL["blanco"], (r.x + 20, r.y + 34), "midleft", borde=None)
+            barra(surf, r.x + 20, r.y + 66, 480, 20, m["progreso"] / m["meta"], (90, 200, 90))
+            txt.dibujar(surf, f"{m['progreso']} / {m['meta']}", 24, COL["blanco"], (r.x + 516, r.y + 76), "midleft", borde=None)
+            dibujar_moneda(surf, r.x + 40, r.bottom - 46, 34)
+            txt.dibujar(surf, f"+{m['premio']} monedas", 30, COL["dorado"], (r.x + 66, r.bottom - 44), "midleft", borde=None)
             b = rect_cobrar(i)
             if m["cobrada"]:
                 dibujar_boton(surf, txt, b, "Cobrada", False, tam=28)
@@ -1774,15 +1803,15 @@ class Juego:
         r = rect_mision(3)
         pygame.draw.rect(surf, (60, 40, 30), r, border_radius=14)
         pygame.draw.rect(surf, COL["dorado"], r, 2, border_radius=14)
-        dibujar_cantaro(surf, r.x + 60, r.centery, 70, "pintado")
-        txt.dibujar(surf, "Completá las 3 misiones y ganá un Cántaro pintado", 28, COL["blanco"],
-                    (r.x + 110, r.centery), "midleft", borde=None)
+        dibujar_cantaro(surf, r.x + 60, r.centery, 80, "pintado")
+        txt.dibujar(surf, "Completá las 3 misiones", 28, COL["blanco"], (r.x + 120, r.y + 40), "midleft", borde=None)
+        txt.dibujar(surf, "y ganá un Cántaro pintado", 28, COL["dorado"], (r.x + 120, r.y + 76), "midleft", borde=None)
         b = rect_cobrar(3)
         if self.prog.d["misiones"]["bono_cobrado"]:
             dibujar_boton(surf, txt, b, "Cobrado", False, tam=28)
         else:
             dibujar_boton(surf, txt, b, "Cobrar", self.prog.bono_listo(), tam=30)
-        txt.dibujar(surf, "Mañana salen misiones nuevas", 24, COL["gris"], (W // 2, 590), borde=None)
+        txt.dibujar(surf, "Mañana salen misiones nuevas", 24, COL["gris"], (W // 2, 1150), borde=None)
         dibujar_boton(surf, txt, BTN_VOLVER, "Volver", color=(110, 90, 70), tam=30)
 
     def draw_cantaros(self, surf, mouse):
@@ -1796,15 +1825,15 @@ class Juego:
             if i < len(lista):
                 tipo = lista[i]
                 giro = math.sin(self.anim * 3 + i) * 4
-                dibujar_cantaro(surf, r.centerx, r.y + 150, 150, tipo, giro)
-                txt.dibujar(surf, progreso.CANTAROS[tipo]["nombre"], 26, COL["blanco"], (r.centerx, r.y + 270), borde=None)
-                dibujar_boton(surf, txt, rect_abrir(i), "Abrir", tam=32)
+                dibujar_cantaro(surf, r.centerx, r.y + 150, 170, tipo, giro)
+                txt.dibujar(surf, progreso.CANTAROS[tipo]["nombre"], 28, COL["blanco"], (r.centerx, r.y + 290), borde=None)
+                dibujar_boton(surf, txt, rect_abrir(i), "Abrir", tam=34)
             else:
-                txt.dibujar(surf, "Vacío", 30, COL["gris"], (r.centerx, r.y + 150), borde=None)
-                txt.dibujar(surf, "Ganá partidas", 22, COL["gris"], (r.centerx, r.y + 190), borde=None)
-                txt.dibujar(surf, "para conseguir más", 22, COL["gris"], (r.centerx, r.y + 214), borde=None)
-        txt.dibujar(surf, "Cada victoria da un cántaro. Cada 4 victorias, uno pintado.", 24, COL["gris"],
-                    (W // 2, 560), borde=None)
+                txt.dibujar(surf, "Vacío", 32, COL["gris"], (r.centerx, r.y + 160), borde=None)
+                txt.dibujar(surf, "Ganá partidas", 24, COL["gris"], (r.centerx, r.y + 204), borde=None)
+                txt.dibujar(surf, "para conseguir más", 24, COL["gris"], (r.centerx, r.y + 230), borde=None)
+        txt.dibujar(surf, "Cada victoria da un cántaro.", 24, COL["gris"], (W // 2, 970), borde=None)
+        txt.dibujar(surf, "Cada 4 victorias, uno pintado.", 24, COL["gris"], (W // 2, 1000), borde=None)
         dibujar_boton(surf, txt, BTN_VOLVER, "Volver", color=(110, 90, 70), tam=30)
 
     def draw_abriendo(self, surf, mouse):
@@ -1814,116 +1843,113 @@ class Juego:
         if a["fase"] == "sacudir":
             k = a["t"] / 1.0
             giro = math.sin(a["t"] * 40) * 14 * k
-            dibujar_cantaro(surf, W // 2, H // 2 - 20 + math.sin(a["t"] * 30) * 4 * k, 240, a["tipo"], giro)
-            txt.dibujar(surf, nombre, 44, COL["dorado"], (W // 2, 120))
-            txt.dibujar(surf, "Tocá para abrirlo", 30, COL["blanco"], (W // 2, H - 80))
+            dibujar_cantaro(surf, W // 2, H // 2 - 40 + math.sin(a["t"] * 30) * 4 * k, 300, a["tipo"], giro)
+            txt.dibujar(surf, nombre, 46, COL["dorado"], (W // 2, 220))
+            txt.dibujar(surf, "Tocá para abrirlo", 32, COL["blanco"], (W // 2, H - 160))
         elif a["fase"] == "premio":
             tipo, clave, cant = a["premios"][a["i"]]
             esc = min(1.0, a["t"] / 0.25)
             esc = 1 + 0.25 * math.sin(esc * math.pi) if esc < 1 else 1
             if tipo == "monedas":
-                dibujar_moneda(surf, W // 2, H // 2 - 40, int(150 * esc))
-                txt.dibujar(surf, f"+{cant} monedas", 56, COL["dorado"], (W // 2, H // 2 + 90), grosor=3)
+                dibujar_moneda(surf, W // 2, H // 2 - 60, int(200 * esc))
+                txt.dibujar(surf, f"+{cant} monedas", 60, COL["dorado"], (W // 2, H // 2 + 110), grosor=3)
             else:
                 img = rec.grandes[clave]
-                if esc != 1:
-                    img = pygame.transform.smoothscale(img, (int(img.get_width() * esc), int(img.get_height() * esc)))
+                img = pygame.transform.smoothscale(img, (int(img.get_width() * 1.4 * esc), int(img.get_height() * 1.4 * esc)))
                 surf.blit(img, img.get_rect(midbottom=(W // 2, H // 2 + 60)))
-                txt.dibujar(surf, f"+{cant} cartas de {PERSONAJES[clave]['nombre']}", 46, COL["dorado"],
-                            (W // 2, H // 2 + 110), grosor=3)
-            txt.dibujar(surf, f"{a['i'] + 1} de {len(a['premios'])}", 24, COL["gris"], (W // 2, 120))
-            txt.dibujar(surf, "Tocá para seguir", 28, COL["blanco"], (W // 2, H - 70))
+                txt.dibujar(surf, f"+{cant} cartas", 60, COL["dorado"], (W // 2, H // 2 + 120), grosor=3)
+                txt.dibujar(surf, f"de {PERSONAJES[clave]['nombre']}", 40, COL["blanco"], (W // 2, H // 2 + 176))
+            txt.dibujar(surf, f"{a['i'] + 1} de {len(a['premios'])}", 26, COL["gris"], (W // 2, 220))
+            txt.dibujar(surf, "Tocá para seguir", 32, COL["blanco"], (W // 2, H - 160))
         else:
-            txt.dibujar(surf, f"Esto traía el {nombre.lower()}:", 40, COL["dorado"], (W // 2, 140))
+            txt.dibujar(surf, "Esto traía el", 40, COL["blanco"], (W // 2, 220))
+            txt.dibujar(surf, nombre.lower(), 46, COL["dorado"], (W // 2, 270))
             for n, (tipo, clave, cant) in enumerate(a["premios"]):
-                y = 230 + n * 80
+                y = 380 + n * 110
                 if tipo == "monedas":
-                    dibujar_moneda(surf, W // 2 - 220, y, 50)
-                    txt.dibujar(surf, f"{cant} monedas", 36, COL["blanco"], (W // 2 - 180, y), "midleft")
+                    dibujar_moneda(surf, 150, y, 64)
+                    txt.dibujar(surf, f"{cant} monedas", 40, COL["blanco"], (210, y), "midleft")
                 else:
                     ret = rec.retratos[clave]
-                    ret = pygame.transform.smoothscale(ret, (int(ret.get_width() * 0.6), int(ret.get_height() * 0.6)))
-                    surf.blit(ret, ret.get_rect(center=(W // 2 - 220, y)))
-                    txt.dibujar(surf, f"{cant} cartas de {PERSONAJES[clave]['nombre']}", 36, COL["blanco"],
-                                (W // 2 - 180, y), "midleft")
-            txt.dibujar(surf, "Tocá para continuar", 30, COL["dorado"], (W // 2, H - 70))
+                    ret = pygame.transform.smoothscale(ret, (int(ret.get_width() * 0.7), int(ret.get_height() * 0.7)))
+                    surf.blit(ret, ret.get_rect(center=(150, y)))
+                    txt.dibujar(surf, f"{cant} cartas de", 36, COL["blanco"], (210, y - 18), "midleft")
+                    txt.dibujar(surf, PERSONAJES[clave]["nombre"], 36, COL["dorado"], (210, y + 20), "midleft")
+            txt.dibujar(surf, "Tocá para continuar", 34, COL["dorado"], (W // 2, H - 160))
 
     def draw_hud(self, surf):
         txt = self.rec.txt
-        txt.dibujar(surf, "JUEGO DE CARTAS", 30, COL["dorado"], (24, 36), "midleft")
-        _, lugar, ciudad = ESCENARIOS[self.escenario]
-        txt.dibujar(surf, f"{lugar}  ·  {ciudad}", 22, COL["gris"], (24, 58), "midleft", borde=None)
+        _, lugar, _ = ESCENARIOS[self.escenario]
+        txt.dibujar(surf, lugar, 24, COL["dorado"], (18, 26), "midleft")
+        txt.dibujar(surf, f"Rival nivel {self.nivel_cpu}", 22, COL["rival"], (18, 58), "midleft", borde=None)
+        dibujar_taza(surf, 186, 56, 18)
+        txt.dibujar(surf, f"{int(self.horchata[1])}", 26, COL["blanco"], (204, 58), "midleft")
         mins, segs = divmod(int(math.ceil(self.tiempo)), 60)
         color = (255, 120, 100) if self.tiempo < 30 else COL["blanco"]
-        txt.dibujar(surf, f"{mins}:{segs:02d}", 52, color, (W // 2, 38))
-        txt.dibujar(surf, f"Rival (CPU) · nivel {self.nivel_cpu}", 26, COL["rival"], (W - 220, 30), "midright")
-        dibujar_taza(surf, W - 190, 34, 22)
-        txt.dibujar(surf, f"{int(self.horchata[1])}", 30, COL["blanco"], (W - 164, 36), "midleft")
+        txt.dibujar(surf, f"{mins}:{segs:02d}", 56, color, (W // 2 + 60, 42))
         dibujar_bocina(surf, *self.BOTON_SONIDO, self.rec.snd.mudo)
 
     def draw_panel(self, surf, mouse):
         rec, txt = self.rec, self.rec.txt
-        txt.dibujar(surf, "Fresco de Horchata", 28, COL["horchata"], (100, CAMPO_BOT + 52), "midleft")
-        dibujar_taza(surf, 56, CAMPO_BOT + 100, 40)
-        txt.dibujar(surf, str(int(self.horchata[0])), 40, COL["blanco"], (56, CAMPO_BOT + 104))
-        x0, y0, seg_w, seg_h = 100, CAMPO_BOT + 80, 32, 40
+        # Barra de horchata
+        y0 = CAMPO_BOT + 14
+        dibujar_taza(surf, 40, y0 + 26, 42)
+        txt.dibujar(surf, str(int(self.horchata[0])), 40, COL["blanco"], (40, y0 + 30))
+        x0, seg_h = 82, 40
+        seg_w = (W - 20 - x0 - 9 * 4) // 10
         for i in range(int(HORCHATA_MAX)):
-            r = pygame.Rect(x0 + i * (seg_w + 3), y0, seg_w, seg_h)
-            pygame.draw.rect(surf, (28, 20, 16), r, border_radius=5)
+            r = pygame.Rect(x0 + i * (seg_w + 4), y0 + 6, seg_w, seg_h)
+            pygame.draw.rect(surf, (28, 20, 16), r, border_radius=6)
             lleno = max(0.0, min(1.0, self.horchata[0] - i))
             if lleno > 0:
                 alto = int(seg_h * lleno)
                 color = COL["horchata"] if lleno >= 1 else (190, 168, 132)
-                pygame.draw.rect(surf, color, (r.x, r.bottom - alto, seg_w, alto), border_radius=5)
-            pygame.draw.rect(surf, COL["horchata_osc"], r, 2, border_radius=5)
-        if self.evento:
-            txt.dibujar(surf, self.evento["nombre"], 22, COL["dorado"], (100, CAMPO_BOT + 140), "midleft", borde=None)
-        else:
-            txt.dibujar(surf, "+1 cada 2 segundos  ·  máximo 10", 22, COL["gris"], (100, CAMPO_BOT + 140), "midleft", borde=None)
-
+                pygame.draw.rect(surf, color, (r.x, r.bottom - alto, seg_w, alto), border_radius=6)
+            pygame.draw.rect(surf, COL["horchata_osc"], r, 2, border_radius=6)
+        # Cartas
         for i, clave in enumerate(ORDEN):
             d = PERSONAJES[clave]
             r = rect_carta(i)
             abierto = self.prog.personaje_abierto(clave)
             elegida = self.seleccion == i
             if elegida:
-                r = r.move(0, -14)
+                r = r.move(0, -16)
             encima = r.collidepoint(mouse)
             puede = abierto and self.horchata[0] >= d["costo"]
-            pygame.draw.rect(surf, d["fondo"] if abierto else (50, 44, 40), r, border_radius=10)
-            pygame.draw.rect(surf, tuple(min(255, c + 30) for c in (d["fondo"] if abierto else (50, 44, 40))),
-                             (r.x + 5, r.y + 5, r.w - 10, r.h - 46), border_radius=8)
+            fondo = d["fondo"] if abierto else (50, 44, 40)
+            pygame.draw.rect(surf, fondo, r, border_radius=12)
+            pygame.draw.rect(surf, tuple(min(255, c + 30) for c in fondo), (r.x + 5, r.y + 5, r.w - 10, r.h - 48),
+                             border_radius=10)
             retrato = rec.retratos[clave] if abierto else rec.retratos_gris[clave]
-            surf.blit(retrato, retrato.get_rect(midbottom=(r.centerx, r.bottom - 34)))
-            pygame.draw.rect(surf, (24, 18, 14), (r.x, r.bottom - 36, r.w, 36), border_bottom_left_radius=10,
-                             border_bottom_right_radius=10)
-            txt.dibujar(surf, d["nombre"], 21, COL["blanco"], (r.centerx, r.bottom - 18), borde=None)
+            surf.blit(retrato, retrato.get_rect(midbottom=(r.centerx, r.bottom - 38)))
+            pygame.draw.rect(surf, (24, 18, 14), (r.x, r.bottom - 40, r.w, 40), border_bottom_left_radius=12,
+                             border_bottom_right_radius=12)
+            txt.dibujar(surf, d["nombre"].replace("El ", "").replace("La ", ""), 24, COL["blanco"],
+                        (r.centerx, r.bottom - 20), borde=None)
             if not abierto:
-                dibujar_candado(surf, r.centerx, r.centery - 20, 40)
-                txt.dibujar(surf, f"{progreso.DESBLOQUEO_PERSONAJES[clave]} copas", 22, COL["blanco"], (r.centerx, r.centery + 18))
+                dibujar_candado(surf, r.centerx, r.centery - 24, 44)
+                txt.dibujar(surf, f"{progreso.DESBLOQUEO_PERSONAJES[clave]} copas", 24, COL["blanco"], (r.centerx, r.centery + 20))
             elif not puede:
                 surf.blit(rec.carta_apagada, r)
                 falta = d["costo"] - self.horchata[0]
-                txt.dibujar(surf, f"faltan {math.ceil(falta * 2)} s", 22, COL["blanco"], (r.centerx, r.centery - 6))
+                txt.dibujar(surf, f"{math.ceil(falta * 2)} s", 34, COL["blanco"], (r.centerx, r.centery - 10))
             borde = COL["dorado"] if elegida else ((230, 230, 230) if encima and puede else (16, 12, 10))
-            pygame.draw.rect(surf, borde, r, 4 if elegida else 3, border_radius=10)
-            pygame.draw.circle(surf, (40, 28, 20), (r.x + 20, r.y + 22), 19)
-            pygame.draw.circle(surf, COL["horchata"] if puede else COL["gris"], (r.x + 20, r.y + 22), 19, 3)
-            txt.dibujar(surf, str(d["costo"]), 32, COL["blanco"], (r.x + 20, r.y + 24))
+            pygame.draw.rect(surf, borde, r, 4 if elegida else 3, border_radius=12)
+            pygame.draw.circle(surf, (40, 28, 20), (r.x + 22, r.y + 24), 21)
+            pygame.draw.circle(surf, COL["horchata"] if puede else COL["gris"], (r.x + 22, r.y + 24), 21, 3)
+            txt.dibujar(surf, str(d["costo"]), 34, COL["blanco"], (r.x + 22, r.y + 26))
             if abierto:
-                txt.dibujar(surf, f"Nv {self.prog.nivel(clave)}", 20, COL["dorado"], (r.right - 22, r.y + 16), borde=None)
-
-        ax = rect_carta(len(ORDEN) - 1).right + 30
-        lineas = ["Cómo jugar:", "1. Tocá una carta", "2. Tocá tu lado (verde)",
-                  "Teclas 1-4: cartas", "R: reiniciar  ·  M: sonido"]
+                txt.dibujar(surf, f"Nv {self.prog.nivel(clave)}", 22, COL["dorado"], (r.right - 24, r.y + 18), borde=None)
+        # Ayuda
         if self.seleccion is not None:
             d = PERSONAJES[ORDEN[self.seleccion]]
             mult = progreso.multiplicador(self.prog.nivel(ORDEN[self.seleccion]))
-            lineas = [d["nombre"], d["rol"], f"Vida {round(d['vida'] * mult)}  ·  Daño {round(d['dano'] * mult)}",
-                      "Tocá el lado verde", "para soltarlo"]
-        for n, linea in enumerate(lineas):
-            txt.dibujar(surf, linea, 26 if n == 0 else 23, COL["dorado"] if n == 0 else COL["blanco"],
-                        (ax, CAMPO_BOT + 40 + n * 28), "midleft", borde=None)
+            ayuda = f"{d['nombre']} · Vida {round(d['vida'] * mult)} · Daño {round(d['dano'] * mult)} · tocá el lado verde"
+        elif self.evento:
+            ayuda = f"{self.evento['nombre']}: {self.evento['texto'].lower()}"
+        else:
+            ayuda = "Tocá una carta y después tu lado del campo (abajo)"
+        txt.dibujar(surf, ayuda, 20, COL["gris"], (W // 2, H - 6), "midbottom", borde=None)
 
     def draw_fin(self, surf, mouse):
         txt = self.rec.txt
@@ -1934,46 +1960,51 @@ class Juego:
             titulo, color = "PERDISTE", COL["rival"]
         else:
             titulo, color = "EMPATE", COL["blanco"]
-        txt.dibujar(surf, titulo, 104, color, (W // 2, 110), grosor=4)
-        txt.dibujar(surf, self.frase_final, 38, COL["blanco"], (W // 2, 182))
+        txt.dibujar(surf, titulo, 110, color, (W // 2, 230), grosor=4)
+        txt.dibujar(surf, self.frase_final, 42, COL["blanco"], (W // 2, 312))
         r = self.resumen or {}
-        y = 250
+        x_ic, x_tx = 90, 130
+        y = 410
         signo = "+" if r.get("copas", 0) >= 0 else ""
-        dibujar_copa(surf, W // 2 - 230, y, 44)
-        txt.dibujar(surf, f"{signo}{r.get('copas', 0)} copas  (ahora tenés {self.prog.copas})", 36, COL["blanco"],
-                    (W // 2 - 196, y + 2), "midleft")
-        y += 58
-        dibujar_moneda(surf, W // 2 - 230, y, 42)
-        extra = "  (¡dobles por el evento!)" if r.get("evento") and r["evento"].get("monedas_x", 1) > 1 else ""
-        txt.dibujar(surf, f"+{r.get('monedas', 0)} monedas{extra}", 36, COL["blanco"], (W // 2 - 196, y + 2), "midleft")
-        y += 58
+        dibujar_copa(surf, x_ic, y, 46)
+        txt.dibujar(surf, f"{signo}{r.get('copas', 0)} copas", 40, COL["blanco"], (x_tx, y - 12), "midleft")
+        txt.dibujar(surf, f"Ahora tenés {self.prog.copas}", 24, COL["gris"], (x_tx, y + 22), "midleft", borde=None)
+        y += 90
+        dibujar_moneda(surf, x_ic, y, 44)
+        txt.dibujar(surf, f"+{r.get('monedas', 0)} monedas", 40, COL["blanco"], (x_tx, y - 12), "midleft")
+        if r.get("evento") and r["evento"].get("monedas_x", 1) > 1:
+            txt.dibujar(surf, "¡Dobles por el evento!", 24, COL["dorado"], (x_tx, y + 22), "midleft", borde=None)
+        y += 90
         if r.get("cantaro"):
-            dibujar_cantaro(surf, W // 2 - 230, y, 54, r["cantaro"], math.sin(self.anim * 4) * 6)
-            txt.dibujar(surf, f"¡Ganaste un {progreso.CANTAROS[r['cantaro']]['nombre']}!", 36, COL["dorado"],
-                        (W // 2 - 196, y + 2), "midleft")
-            y += 58
+            dibujar_cantaro(surf, x_ic, y, 60, r["cantaro"], math.sin(self.anim * 4) * 6)
+            txt.dibujar(surf, "¡Ganaste un", 34, COL["dorado"], (x_tx, y - 16), "midleft")
+            txt.dibujar(surf, f"{progreso.CANTAROS[r['cantaro']]['nombre']}!", 34, COL["dorado"], (x_tx, y + 20), "midleft")
+            y += 100
         elif r.get("cantaro_lleno"):
-            txt.dibujar(surf, "Tus cántaros están llenos: abrí alguno para ganar más", 28, COL["gris"], (W // 2, y))
-            y += 48
+            txt.dibujar(surf, "Tus cántaros están llenos:", 28, COL["gris"], (W // 2, y - 14))
+            txt.dibujar(surf, "abrí alguno para ganar más", 28, COL["gris"], (W // 2, y + 18))
+            y += 80
         for clave in r.get("arenas", []):
             lugar = next(e[1] for e in ESCENARIOS if e[0] == clave)
-            txt.dibujar(surf, f"¡Nuevo escenario: {lugar}!", 36, (130, 230, 130), (W // 2, y))
-            y += 46
+            txt.dibujar(surf, "¡Nuevo escenario!", 34, (130, 230, 130), (W // 2, y))
+            txt.dibujar(surf, lugar, 34, COL["blanco"], (W // 2, y + 38))
+            y += 90
         for clave in r.get("personajes", []):
-            txt.dibujar(surf, f"¡Desbloqueaste a {PERSONAJES[clave]['nombre']}!", 36, (130, 230, 130), (W // 2, y))
-            y += 46
+            txt.dibujar(surf, f"¡Desbloqueaste a {PERSONAJES[clave]['nombre']}!", 34, (130, 230, 130), (W // 2, y))
+            y += 54
         if r.get("record"):
-            txt.dibujar(surf, "¡Nuevo récord de copas!", 32, COL["dorado"], (W // 2, y))
-            y += 42
+            txt.dibujar(surf, "¡Nuevo récord de copas!", 34, COL["dorado"], (W // 2, y))
+            y += 54
         for m in r.get("misiones", [])[:2]:
-            txt.dibujar(surf, f"Misión cumplida: {m}", 26, (150, 220, 255), (W // 2, y), borde=None)
-            y += 34
+            txt.dibujar(surf, "Misión cumplida:", 24, (150, 220, 255), (W // 2, y), borde=None)
+            txt.dibujar(surf, m, 24, (150, 220, 255), (W // 2, y + 28), borde=None)
+            y += 70
         if self.t_fin > 0.8:
             if r.get("cantaro"):
-                dibujar_boton(surf, txt, BTN_FIN_ABRIR, "Abrir cántaro", color=(176, 98, 56), tam=34)
-                dibujar_boton(surf, txt, BTN_FIN_SEGUIR, "Continuar", tam=34)
+                dibujar_boton(surf, txt, BTN_FIN_ABRIR, "Abrir cántaro", color=(176, 98, 56), tam=36)
+                dibujar_boton(surf, txt, BTN_FIN_SEGUIR, "Continuar", tam=36)
             else:
-                dibujar_boton(surf, txt, BTN_FIN_SEGUIR.move(-175, 0), "Continuar", tam=34)
+                dibujar_boton(surf, txt, BTN_FIN_SEGUIR.move(-175, 0), "Continuar", tam=36)
 
 
 # ── Bucle principal (async para que también corra en el navegador) ───────────

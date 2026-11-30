@@ -1,6 +1,6 @@
 # Juego de cartas — prototipo
 
-Batallas en tiempo real con personajes de la mitología y la cultura popular de
+Juego vertical, pensado para jugarse con el teléfono parado. Batallas en tiempo real con personajes de la mitología y la cultura popular de
 El Salvador. Para jugar cartas se usa **Fresco de Horchata**.
 
 ![Menú](docs/capturas/1_menu.png)
@@ -24,14 +24,14 @@ Video de una pelea (con sonido): [docs/pelea.mp4](docs/pelea.mp4)
 | Qué | Cómo funciona |
 |-----|---------------|
 | **Copas** | +30 al ganar, −15 al perder. Con copas se abren escenarios y personajes. |
-| **Escenarios** | El potrero (0 copas) → Parque Libertad (60) → Plaza Gerardo Barrios (200) |
+| **Escenarios** | El potrero (0 copas) → Parque Libertad (60) → Plaza Gerardo Barrios (200). Tu casa está abajo y la del rival arriba. |
 | **Personajes** | Empezás con el Cipitío, la Siguanaba y Don Lencho. El Cadejo Negro se abre con 120 copas. |
 | **Cántaros** | Cada victoria da un cántaro de barro; cada 4 victorias, uno pintado. Traen monedas y cartas. Se guardan hasta 4. |
 | **Niveles** | Con cartas repetidas + monedas subís de nivel a un personaje (+10% vida y daño por nivel, hasta nivel 5). |
 | **Misiones del día** | 3 misiones nuevas cada día; completar las 3 da un cántaro pintado. |
 | **Eventos** | Fin de año (28 nov–6 ene): monedas dobles y cuetes. Noche de ánimas (25 oct–5 nov): Cadejo y Siguanaba más fuertes y campo de noche. Agostinas (1–7 ago) y mes de la independencia (10–16 sep). |
 | **Récords** | Récord de copas, mejor racha de victorias y total de victorias. |
-| **Rival** | La CPU sube de nivel con tus copas y solo usa los personajes que vos ya tenés. |
+| **Rival** | La CPU pelea al nivel promedio de tus personajes (+1 cada 400 copas) y solo usa los personajes que vos ya tenés. |
 
 El progreso se guarda solo: en el navegador de cada teléfono, o en la compu en
 `~/.juego_de_cartas_progreso.json`. Está todo en `progreso.py`.
@@ -52,9 +52,9 @@ Elegís dónde pelear en el menú (los que todavía no abriste muestran cuántas
 ![Batalla](docs/capturas/7_batalla.png)
 
 Para agregar uno nuevo: guardá la imagen en `assets/images/escenario_<nombre>.jpg`,
-agregá `"<nombre>": <altura donde empieza la franja>` en `tools/preparar_escenarios.py`,
-corré ese script y sumalo a `ESCENARIOS` en `main.py`. Lo ideal es pedir la imagen en
-formato horizontal 16:9 y con la franja del medio libre (ahí es donde pelean).
+agregá su recorte en `RECORTES` de `tools/preparar_escenarios.py`, corré ese script y
+sumalo a `ESCENARIOS` en `main.py`. Lo ideal es pedir la imagen en formato **vertical 9:16**
+con un camino o plaza libre que suba por el centro (ahí es donde pelean).
 
 ## Reglas
 

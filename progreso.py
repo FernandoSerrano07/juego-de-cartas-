@@ -33,8 +33,9 @@ def multiplicador(nivel):
     return 1 + 0.10 * (nivel - 1)
 
 
-def nivel_cpu(copas):
-    return max(1, min(NIVEL_MAX, 1 + copas // 150))
+def nivel_cpu(copas, nivel_jugador=1.0):
+    """La CPU va al nivel promedio de tus personajes, y sube uno más cada 400 copas."""
+    return max(1, min(NIVEL_MAX, round(nivel_jugador) + copas // 400))
 
 
 # ── Cántaros ─────────────────────────────────────────────────────────────────
@@ -224,6 +225,10 @@ class Progreso:
         costo = self.costo_mejora(clave)
         return (costo is not None and self.personaje_abierto(clave)
                 and self.cartas(clave) >= costo[0] and self.monedas >= costo[1])
+
+    def nivel_promedio(self):
+        abiertos = [c for c in DESBLOQUEO_PERSONAJES if self.personaje_abierto(c)]
+        return sum(self.nivel(c) for c in abiertos) / max(1, len(abiertos))
 
     def mejoras_disponibles(self):
         return sum(1 for c in DESBLOQUEO_PERSONAJES if self.puede_mejorar(c))

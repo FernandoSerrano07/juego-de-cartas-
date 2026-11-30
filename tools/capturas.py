@@ -92,13 +92,14 @@ def main():
     while j.estado == "jugando":
         espera -= 0.25
         if espera <= 0 and j.horchata[0] >= juego.PERSONAJES[siguiente]["costo"]:
-            rivales = [u for u in j.unidades if u.equipo == 1 and u.viva and u.x < juego.W * 0.6]
+            rivales = [u for u in j.unidades if u.equipo == 1 and u.viva and u.y > juego.y_avance(0.6)]
             if rivales:
-                o = min(rivales, key=lambda u: u.x)
-                x, y = rng.uniform(330, 480), o.y
+                o = max(rivales, key=lambda u: u.y)
+                x, y = o.x + rng.uniform(-40, 40), rng.uniform(juego.y_avance(0.38), juego.y_avance(0.26))
             else:
-                x, y = rng.uniform(300, 560), rng.uniform(juego.Y_MIN + 10, juego.Y_MAX - 20)
-            jugar(siguiente, int(x), int(max(juego.Y_MIN, min(juego.Y_MAX, y))))
+                x, y = rng.uniform(80, juego.W - 80), rng.uniform(juego.y_avance(0.32), juego.y_avance(0.14))
+            x = max(juego.X_MIN, min(juego.X_MAX, x))
+            jugar(siguiente, int(x), int(max(juego.CENTRO_Y + 30, min(juego.Y_MAX, y))))
             siguiente = rng.choice(["lencho", "cipitio", "siguanaba"])
             espera = rng.uniform(1.0, 2.5)
         correr(0.25)
