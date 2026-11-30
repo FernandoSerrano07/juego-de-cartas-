@@ -12,6 +12,7 @@ from pathlib import Path
 
 os.environ["SDL_VIDEODRIVER"] = "dummy"
 os.environ["SDL_AUDIODRIVER"] = "dummy"
+os.environ["JUEGO_PROGRESO"] = "no"
 
 RAIZ = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(RAIZ))
@@ -60,8 +61,11 @@ def armar_audio(eventos, segundos, destino):
 def main():
     pygame.init()
     pantalla = pygame.display.set_mode((juego.W, juego.H))
-    j = juego.Juego(juego.Recursos(), semilla=4)
-    j.click(juego.rect_escenario(0).center)           # Parque Libertad, Santa Ana
+    import progreso
+    datos = progreso.datos_nuevos()
+    datos["copas"] = 250                                  # todo desbloqueado
+    j = juego.Juego(juego.Recursos(), semilla=4, prog=progreso.Progreso(datos, guardar=False))
+    j.empezar(1)                                          # Parque Libertad, Santa Ana
     # Anotar cada sonido que pide el juego, para armar la pista de audio del video
     eventos = []
     reloj = {"t": 0.0, "ultimo": {}}

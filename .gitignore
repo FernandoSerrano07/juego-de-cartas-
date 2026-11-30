@@ -1,4 +1,6 @@
 build/
 __pycache__/
 *.pyc
+# Copias que crea pygbag al compilar localmente (las de sonidos y sprites sí se guardan)
 *-pygbag.*
+!assets/sounds/*-pygbag.ogg

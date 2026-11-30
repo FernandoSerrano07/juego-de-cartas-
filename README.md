@@ -3,7 +3,7 @@
 Batallas en tiempo real con personajes de la mitología y la cultura popular de
 El Salvador. Para jugar cartas se usa **Fresco de Horchata**.
 
-![Batalla](docs/capturas/3_batalla.png)
+![Menú](docs/capturas/1_menu.png)
 
 ## Personajes del prototipo
 
@@ -19,9 +19,29 @@ Siguanaba flota, el Cadejo galopa agachado y Don Lencho camina meciéndose.
 
 Video de una pelea (con sonido): [docs/pelea.mp4](docs/pelea.mp4)
 
+## Progreso (lo que te hace volver)
+
+| Qué | Cómo funciona |
+|-----|---------------|
+| **Copas** | +30 al ganar, −15 al perder. Con copas se abren escenarios y personajes. |
+| **Escenarios** | El potrero (0 copas) → Parque Libertad (60) → Plaza Gerardo Barrios (200) |
+| **Personajes** | Empezás con el Cipitío, la Siguanaba y Don Lencho. El Cadejo Negro se abre con 120 copas. |
+| **Cántaros** | Cada victoria da un cántaro de barro; cada 4 victorias, uno pintado. Traen monedas y cartas. Se guardan hasta 4. |
+| **Niveles** | Con cartas repetidas + monedas subís de nivel a un personaje (+10% vida y daño por nivel, hasta nivel 5). |
+| **Misiones del día** | 3 misiones nuevas cada día; completar las 3 da un cántaro pintado. |
+| **Eventos** | Fin de año (28 nov–6 ene): monedas dobles y cuetes. Noche de ánimas (25 oct–5 nov): Cadejo y Siguanaba más fuertes y campo de noche. Agostinas (1–7 ago) y mes de la independencia (10–16 sep). |
+| **Récords** | Récord de copas, mejor racha de victorias y total de victorias. |
+| **Rival** | La CPU sube de nivel con tus copas y solo usa los personajes que vos ya tenés. |
+
+El progreso se guarda solo: en el navegador de cada teléfono, o en la compu en
+`~/.juego_de_cartas_progreso.json`. Está todo en `progreso.py`.
+
+Al pelear: la pantalla tiembla con los golpes fuertes, el golpe final va en cámara
+lenta y los personajes hablan ("¡Ahí te va!", "¿Dónde está mi hijo?", "¡Jijiji!"…).
+
 ## Escenarios
 
-Al empezar elegís dónde pelear:
+Elegís dónde pelear en el menú (los que todavía no abriste muestran cuántas copas faltan):
 
 | Escenario | Lugar |
 |-----------|-------|
@@ -29,7 +49,7 @@ Al empezar elegís dónde pelear:
 | Plaza Gerardo Barrios | Centro Histórico de San Salvador — entre los palacios |
 | El potrero | Campo dibujado por código |
 
-![San Salvador](docs/capturas/5_san_salvador.png)
+![Batalla](docs/capturas/7_batalla.png)
 
 Para agregar uno nuevo: guardá la imagen en `assets/images/escenario_<nombre>.jpg`,
 agregá `"<nombre>": <altura donde empieza la franja>` en `tools/preparar_escenarios.py`,
@@ -66,8 +86,11 @@ Configuración del sitio en Render:
 - **Build command:** `pip install pygbag==0.9.3 && python -m pygbag --build .`
 - **Publish directory:** `build/web`
 
-La primera vez tarda unos segundos en cargar. Cuando aparezca el botón, tocalo
-para empezar.
+Mientras carga se ve la portada del juego. Cuando diga "¡Listo! Tocá la pantalla
+para empezar", tocala: los navegadores piden ese toque antes de dejar sonar música.
+
+La página de carga es `default.tmpl` (pygbag la usa en vez de la suya) y la portada
+se genera con `python tools/crear_portada.py`.
 
 Para probar la versión web en tu propia computadora:
 
@@ -98,6 +121,9 @@ assets/sounds/           efectos y música (.ogg)
 assets/escenarios/       fondos de los escenarios ya recortados
 tools/preparar_sprites.py  convierte un boceto nuevo en sprite
 tools/preparar_escenarios.py  recorta las imágenes de escenarios al tamaño del campo
+tools/crear_portada.py   arma la portada de carga y la mete en default.tmpl
+progreso.py              copas, monedas, niveles, cántaros, misiones, eventos y guardado
+default.tmpl             página web de carga (en español, con la portada)
 tools/generar_sonidos.py   genera todos los sonidos y la música por síntesis
 tools/capturas.py        corre una partida simulada y guarda capturas en docs/capturas/
 tools/video.py           graba docs/pelea.mp4 con imagen y sonido del juego real
@@ -127,6 +153,7 @@ hay problemas de derechos de autor.
 - Más escenarios (Lago de Coatepeque, El Tunco, Mercado Central…).
 - Poses extra por personaje para que muevan los brazos.
 - Voces grabadas.
+- Multijugador contra amigos y ranking en línea (necesita un servidor).
 - Casitas de defensa para que las partidas no se decidan en el primer choque.
 - Mazo de 6 cartas (4 en la mano).
 - Multijugador en línea.

@@ -11,7 +11,12 @@ import math
 import os
 import random
 
+import sys
+
 import pygame
+
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))     # para encontrar progreso.py
+import progreso  # noqa: E402
 
 # ── Ajustes generales ────────────────────────────────────────────────────────
 W, H = 1280, 720
@@ -110,14 +115,60 @@ def interpolar(cuadros, k):
 # Escenarios: (clave, lugar, ciudad). La imagen va en assets/escenarios/<clave>.jpg;
 # "potrero" es el campo dibujado por código.
 ESCENARIOS = [
+    ("potrero", "El potrero", "Campo"),
     ("santa_ana", "Parque Libertad", "Santa Ana"),
     ("san_salvador", "Plaza Gerardo Barrios", "San Salvador"),
-    ("potrero", "El potrero", "Campo"),
 ]
 
+FRASES = {
+    "lencho": ["¡Ahí te va!", "¡A la gran!", "¡Quitate, cipote!", "¡Machetazo!"],
+    "cipitio": ["¡Jijiji!", "¡Ceniza pa' vos!", "¿Me buscabas?"],
+    "siguanaba": ["¿Dónde está mi hijo?", "¡Vení pa'cá!", "¡Uuuuuh!"],
+    "cadejo": ["¡Grrrr!", "¡Auuuuu!"],
+}
+FRASES_GANAR = ["¡Qué chivo!", "¡Vaya pues!", "¡A la gran, qué tal!"]
+FRASES_PERDER = ["¡Puchica!", "¡Ni modo!", "¡Púchica, casi!"]
 
-def rect_escenario(i):
-    return pygame.Rect(140 + i * 340, 546, 320, 152)
+
+# ── Posiciones de los botones de las pantallas ──────────────────────────────
+def rect_arena(i):
+    return pygame.Rect(110 + i * 360, 406, 340, 164)
+
+
+BTN_PERSONAJES = pygame.Rect(40, 596, 250, 96)
+BTN_MISIONES = pygame.Rect(306, 596, 250, 96)
+BTN_CANTAROS = pygame.Rect(572, 596, 250, 96)
+BTN_PELEAR = pygame.Rect(850, 586, 390, 116)
+BTN_VOLVER = pygame.Rect(30, 640, 210, 62)
+BTN_FIN_ABRIR = pygame.Rect(W // 2 - 330, 616, 310, 72)
+BTN_FIN_SEGUIR = pygame.Rect(W // 2 + 20, 616, 310, 72)
+
+
+def rect_ficha(i):
+    return pygame.Rect(48 + i * 300, 96, 280, 420)
+
+
+def rect_mejorar(i):
+    r = rect_ficha(i)
+    return pygame.Rect(r.x + 18, r.bottom - 66, r.w - 36, 52)
+
+
+def rect_mision(i):
+    return pygame.Rect(140, 96 + i * 118, 1000, 104)
+
+
+def rect_cobrar(i):
+    r = rect_mision(i)
+    return pygame.Rect(r.right - 210, r.y + 26, 190, 52)
+
+
+def rect_slot(i):
+    return pygame.Rect(90 + i * 280, 140, 260, 380)
+
+
+def rect_abrir(i):
+    r = rect_slot(i)
+    return pygame.Rect(r.x + 25, r.bottom - 72, r.w - 50, 54)
 
 
 # Panel de cartas
@@ -206,6 +257,82 @@ def dibujar_bocina(surf, cx, cy, mudo):
         pygame.draw.arc(surf, COL["blanco"], (cx - 2, cy - 12, 18, 24), -1.0, 1.0, 2)
 
 
+def dibujar_copa(surf, cx, cy, s, color=None):
+    color = color or COL["dorado"]
+    pygame.draw.polygon(surf, color, [(cx - 0.5 * s, cy - 0.55 * s), (cx + 0.5 * s, cy - 0.55 * s),
+                                      (cx + 0.3 * s, cy + 0.1 * s), (cx - 0.3 * s, cy + 0.1 * s)])
+    pygame.draw.circle(surf, color, (cx, cy - 0.1 * s), 0.38 * s)
+    for lado in (-1, 1):
+        pygame.draw.circle(surf, color, (cx + lado * 0.5 * s, cy - 0.3 * s), 0.18 * s, max(2, int(s * 0.08)))
+    pygame.draw.rect(surf, color, (cx - 0.08 * s, cy + 0.1 * s, 0.16 * s, 0.3 * s))
+    pygame.draw.rect(surf, color, (cx - 0.32 * s, cy + 0.38 * s, 0.64 * s, 0.16 * s), border_radius=2)
+    pygame.draw.circle(surf, (255, 240, 170), (cx - 0.15 * s, cy - 0.3 * s), max(1, 0.08 * s))
+
+
+def dibujar_moneda(surf, cx, cy, s):
+    pygame.draw.circle(surf, (190, 130, 30), (cx, cy), s * 0.55)
+    pygame.draw.circle(surf, (250, 200, 60), (cx, cy), s * 0.48)
+    pygame.draw.circle(surf, (220, 160, 40), (cx, cy), s * 0.32, max(1, int(s * 0.07)))
+    pygame.draw.circle(surf, (255, 240, 170), (cx - s * 0.18, cy - s * 0.18), max(1, s * 0.08))
+
+
+def dibujar_candado(surf, cx, cy, s):
+    pygame.draw.circle(surf, (200, 200, 210), (cx, cy - 0.25 * s), 0.3 * s, max(2, int(s * 0.1)))
+    pygame.draw.rect(surf, (230, 190, 70), (cx - 0.45 * s, cy - 0.2 * s, 0.9 * s, 0.7 * s), border_radius=4)
+    pygame.draw.circle(surf, (60, 40, 20), (cx, cy + 0.1 * s), 0.1 * s)
+
+
+COLORES_CANTARO = {
+    "barro": ((176, 98, 56), (140, 72, 40), (220, 150, 100)),
+    "pintado": ((60, 120, 190), (230, 230, 220), (240, 90, 70)),
+    "oro": ((240, 190, 60), (200, 140, 30), (255, 245, 180)),
+}
+
+
+def dibujar_cantaro(surf, cx, cy, s, tipo="barro", giro=0.0):
+    """Cántaro de barro (o pintado, o de oro). s = alto aproximado."""
+    base, franja, brillo = COLORES_CANTARO.get(tipo, COLORES_CANTARO["barro"])
+    capa = pygame.Surface((int(s * 1.2), int(s * 1.3)), pygame.SRCALPHA)
+    w, h = capa.get_size()
+    x0 = w / 2
+    pygame.draw.ellipse(capa, base, (x0 - s * 0.5, h * 0.3, s, s * 0.85))                       # panza
+    pygame.draw.rect(capa, base, (x0 - s * 0.18, h * 0.12, s * 0.36, s * 0.3))                  # cuello
+    pygame.draw.ellipse(capa, franja, (x0 - s * 0.26, h * 0.07, s * 0.52, s * 0.14))            # boca
+    pygame.draw.ellipse(capa, (50, 30, 20), (x0 - s * 0.18, h * 0.09, s * 0.36, s * 0.08))
+    pygame.draw.arc(capa, franja, (x0 - s * 0.46, h * 0.42, s * 0.92, s * 0.5), math.pi * 1.1, math.pi * 1.9, max(2, int(s * 0.07)))
+    if tipo == "pintado":
+        for i in range(5):
+            px = x0 - s * 0.24 + i * s * 0.12
+            pygame.draw.circle(capa, brillo, (px, h * 0.56), s * 0.04)
+            pygame.draw.circle(capa, (250, 220, 90), (px + s * 0.06, h * 0.64), s * 0.025)
+    luz = (255, 255, 255, 90) if tipo != "oro" else (255, 250, 220, 140)
+    pygame.draw.ellipse(capa, luz, (x0 - s * 0.34, h * 0.42, s * 0.13, s * 0.26))              # brillo
+    if giro:
+        capa = pygame.transform.rotozoom(capa, giro, 1.0)
+    surf.blit(capa, capa.get_rect(center=(cx, cy)))
+
+
+def dibujar_boton(surf, txt, r, texto, activo=True, color=None, tam=30, sub=None):
+    color = color or COL["dorado"]
+    fondo = color if activo else (80, 72, 64)
+    sombra = tuple(max(0, c - 70) for c in fondo)
+    pygame.draw.rect(surf, sombra, r.move(0, 5), border_radius=14)
+    pygame.draw.rect(surf, fondo, r, border_radius=14)
+    pygame.draw.rect(surf, (25, 16, 10), r, 3, border_radius=14)
+    letra = (40, 24, 12) if activo and color == COL["dorado"] else COL["blanco"]
+    if sub:
+        txt.dibujar(surf, texto, tam, letra, (r.centerx, r.centery - 12), borde=None)
+        txt.dibujar(surf, sub, 22, letra, (r.centerx, r.centery + 20), borde=None)
+    else:
+        txt.dibujar(surf, texto, tam, letra, r.center, borde=None)
+
+
+def dibujar_insignia(surf, txt, x, y, n):
+    pygame.draw.circle(surf, (220, 50, 50), (x, y), 16)
+    pygame.draw.circle(surf, COL["blanco"], (x, y), 16, 2)
+    txt.dibujar(surf, str(n), 24, COL["blanco"], (x, y + 1), borde=None)
+
+
 def barra(surf, x, y, w, h, ratio, color, fondo=(30, 22, 18)):
     pygame.draw.rect(surf, fondo, (x - 1, y - 1, w + 2, h + 2), border_radius=3)
     if ratio > 0:
@@ -274,7 +401,8 @@ class Sonidos:
     """Efectos y música. Si no hay audio (o falta un archivo) el juego sigue sin sonido."""
 
     NOMBRES = ("carta", "sin_horchata", "cae", "machete", "zarpazo", "grunido", "ceniza", "risa",
-               "fuego", "lamento", "piedra", "golpe", "muere", "casa_cae", "victoria", "derrota")
+               "fuego", "lamento", "piedra", "golpe", "muere", "casa_cae", "victoria", "derrota",
+               "cuete", "romper", "premio", "copas")
 
     def __init__(self):
         self.ok = False
@@ -333,6 +461,7 @@ class Recursos:
         self.sprites, self.destellos, self.fantasmas = {}, {}, {}
         self.cache_pose = {}
         self.retratos, self.grandes, self.sombras = {}, {}, {}
+        self.medianos, self.siluetas, self.retratos_gris = {}, {}, {}
         for clave, d in PERSONAJES.items():
             ruta = os.path.join(BASE, "assets", "sprites", f"{clave}.png")
             img = pygame.image.load(ruta).convert_alpha()
@@ -353,6 +482,12 @@ class Recursos:
                 rw, rh = 108, round(ih * 108 / iw)
             self.retratos[clave] = pygame.transform.smoothscale(img, (rw, rh))
             self.grandes[clave] = pygame.transform.smoothscale(img, (round(iw * 200 / ih), 200))
+            self.medianos[clave] = pygame.transform.smoothscale(img, (round(iw * 170 / ih), 170))
+            silueta = self.medianos[clave].copy()
+            silueta.fill((24, 20, 18, 255), special_flags=pygame.BLEND_RGBA_MIN)
+            self.siluetas[clave] = silueta
+            self.retratos_gris[clave] = self.retratos[clave].copy()
+            self.retratos_gris[clave].fill((70, 64, 60, 255), special_flags=pygame.BLEND_RGBA_MIN)
 
             sw = int(base.get_width() * 0.75)
             sombra = pygame.Surface((sw, 16), pygame.SRCALPHA)
@@ -375,6 +510,12 @@ class Recursos:
         self.zona_ok.fill((90, 230, 110, 45))
         self.zona_no = pygame.Surface((W // 2, alto_campo), pygame.SRCALPHA)
         self.zona_no.fill((200, 40, 40, 55))
+        self.noche = pygame.Surface((W, CAMPO_BOT - CAMPO_TOP + 24), pygame.SRCALPHA)
+        self.noche.fill((20, 20, 70, 90))
+        self.velo_claro = pygame.Surface((W, H), pygame.SRCALPHA)
+        self.velo_claro.fill((10, 6, 4, 120))
+        self.blanco = pygame.Surface((W, H))
+        self.blanco.fill((255, 255, 255))
         self.carta_apagada = pygame.Surface((CARTA_W, CARTA_H), pygame.SRCALPHA)
         self.carta_apagada.fill((0, 0, 0, 130))
 
@@ -525,8 +666,9 @@ class Proyectil:
 
     VEL = {"fuego": 360, "ceniza": 330, "piedra": 420}
 
-    def __init__(self, x, y, objetivo, dano, tipo="fuego"):
+    def __init__(self, x, y, objetivo, dano, tipo="fuego", equipo=0):
         self.x, self.y = x, y
+        self.equipo = equipo
         self.obj = objetivo
         self.dano = dano
         self.tipo = tipo
@@ -567,10 +709,14 @@ class Proyectil:
         if self.tipo == "fuego":
             if vivo and isinstance(self.obj, Unidad):
                 self.obj.lento = 2.0
+                if self.equipo == 0:
+                    juego.estad["frenados"] += 1
             juego.particulas += chispas(self.x, self.y, PERSONAJES["siguanaba"]["color"], 14)
         elif self.tipo == "ceniza":
             if vivo and isinstance(self.obj, Unidad):
                 self.obj.ciego = 1.8
+                if self.equipo == 0:
+                    juego.estad["cegados"] += 1
             for _ in range(12):     # polvito de ceniza que se dispersa
                 juego.particulas.append(Particula(
                     self.x, self.y, random.choice([(170, 165, 158), (125, 120, 114), (200, 196, 188)]),
@@ -599,6 +745,63 @@ class Proyectil:
             pygame.draw.circle(surf, (140, 126, 110), (x - 1, y - 1), 6)
 
 
+class Bocadillo:
+    """Globito de diálogo que sigue a un personaje."""
+
+    def __init__(self, unidad, texto, dur=1.7):
+        self.u = unidad
+        self.texto = texto
+        self.t = self.dur = dur
+
+    def update(self, dt):
+        self.t -= dt
+        return self.t > 0 and self.u.muriendo is None
+
+    def draw(self, surf, txt):
+        s = txt.render(self.texto, 22, (40, 26, 16), borde=None)
+        aparece = min(1.0, (self.dur - self.t) / 0.15)
+        x = int(self.u.x)
+        y = int(self.u.y - self.u.d["alto"] - 52 - (14 if self.u.d["andar"] == "flota" else 0))
+        r = s.get_rect(center=(x, y)).inflate(22, 14)
+        if aparece < 1:
+            r = r.inflate(-int(r.w * (1 - aparece)), -int(r.h * (1 - aparece)))
+        r.clamp_ip(pygame.Rect(4, CAMPO_TOP - 20, W - 8, CAMPO_BOT - CAMPO_TOP))
+        pygame.draw.polygon(surf, COL["blanco"], [(x - 7, r.bottom - 2), (x + 7, r.bottom - 2), (x, r.bottom + 10)])
+        pygame.draw.rect(surf, COL["blanco"], r, border_radius=12)
+        pygame.draw.rect(surf, (40, 26, 16), r, 2, border_radius=12)
+        if aparece >= 1:
+            surf.blit(s, s.get_rect(center=r.center))
+
+
+class Cuete:
+    """Cohete de fiesta: sube silbando y revienta en chispas de colores."""
+
+    COLORES = [(255, 90, 90), (255, 220, 80), (110, 200, 255), (150, 255, 140), (255, 140, 230), (255, 255, 255)]
+
+    def __init__(self, x, y_final):
+        self.x, self.y = x, H - 100
+        self.y_final = y_final
+        self.color = random.choice(self.COLORES)
+
+    def update(self, dt, juego):
+        self.y -= 620 * dt
+        juego.particulas.append(Particula(self.x + random.uniform(-2, 2), self.y + 8, (255, 210, 140),
+                                          vx=random.uniform(-10, 10), vy=40, vida=0.25, tam=3, gravedad=0))
+        if self.y <= self.y_final:
+            for i in range(36):
+                a = i / 36 * math.tau
+                v = random.uniform(150, 260)
+                juego.particulas.append(Particula(self.x, self.y, self.color, vx=math.cos(a) * v,
+                                                  vy=math.sin(a) * v, vida=random.uniform(0.6, 1.0), tam=4,
+                                                  gravedad=120))
+            juego.sonar("cuete", 0.5)
+            return False
+        return True
+
+    def draw(self, surf):
+        pygame.draw.circle(surf, self.color, (int(self.x), int(self.y)), 4)
+
+
 # ── Torres (casitas de adobe) ────────────────────────────────────────────────
 class Torre:
     RADIO = 58
@@ -624,13 +827,18 @@ class Torre:
     def recibir(self, dano, juego):
         if not self.viva:
             return
+        if self.equipo == 1:
+            juego.estad["dano_casa"] += min(dano, self.vida)
         self.vida = max(0, self.vida - dano)
         self.temblor = 0.2
+        juego.sacudir(4, 0.15)
         px, py = self.punto_golpe()
         juego.particulas += chispas(px, py, (190, 120, 80), 6)
         juego.textos.append(TextoFlotante(px, py - 30, str(dano), (255, 230, 120)))
         if not self.viva:
             juego.sonar("casa_cae")
+            juego.sacudir(14, 0.7)
+            juego.destello = 0.35
             juego.particulas += humo(self.x, self.y - 40, 24, (90, 80, 76))
             juego.particulas += chispas(self.x, self.y - 50, (200, 120, 70), 30, 1.5)
 
@@ -645,7 +853,7 @@ class Torre:
                  and math.hypot(u.x - self.x, u.y - self.y) <= self.ALCANCE]
         if cerca:
             obj = min(cerca, key=lambda u: math.hypot(u.x - self.x, u.y - self.y))
-            juego.proyectiles.append(Proyectil(self.x, self.y - 100, obj, self.DANO, "piedra"))
+            juego.proyectiles.append(Proyectil(self.x, self.y - 100, obj, self.DANO, "piedra", self.equipo))
             self.cd = self.CADENCIA
 
     def draw(self, surf, txt):
@@ -690,11 +898,14 @@ class Unidad:
     GOLPE = 0.18
     ATERRIZA = 0.2
 
-    def __init__(self, clave, equipo, x, y):
+    def __init__(self, clave, equipo, x, y, nivel=1, potencia=1.0):
         d = PERSONAJES[clave]
         self.clave, self.d, self.equipo = clave, d, equipo
         self.x, self.y = float(x), float(y)
-        self.vida = self.max = d["vida"]
+        self.nivel = nivel
+        mult = progreso.multiplicador(nivel)
+        self.vida = self.max = round(d["vida"] * mult)
+        self.fuerza = mult * potencia
         self.dir = 1 if equipo == 0 else -1
         self.cd = 0.3
         self.anim = random.uniform(0, 6)
@@ -746,6 +957,8 @@ class Unidad:
             juego.particulas += chispas(px, py, self.d["color"], 18, 1.3)
             juego.particulas += humo(self.x, self.y - 20, 8)
             juego.sonar("muere", 0.7)
+            if self.equipo == 1:
+                juego.estad["derribados"] += 1
         else:
             juego.sonar("golpe", 0.35)
 
@@ -762,11 +975,11 @@ class Unidad:
         if obj is None or not obj.viva:
             return
         d = self.d
-        dano = round(d["dano"] / len(d["golpes"]))
+        dano = round(d["dano"] * self.fuerza / len(d["golpes"]))
         tipo = d["ataque"]
         hx, hy = self.punto_mano()
         if tipo in ("fuego", "ceniza"):
-            juego.proyectiles.append(Proyectil(hx, hy, obj, dano, tipo))
+            juego.proyectiles.append(Proyectil(hx, hy, obj, dano, tipo, self.equipo))
             juego.sonar(tipo, 0.7)
             if tipo == "ceniza":
                 juego.particulas += humo(hx, hy, 3, (170, 165, 158))
@@ -789,10 +1002,14 @@ class Unidad:
                     vida=random.uniform(0.35, 0.6), tam=random.uniform(2.5, 4.5)))
             juego.particulas += chispas(px, py, (255, 255, 230), 4)
             juego.sonar("machete", 0.8)
+            juego.sacudir(3, 0.1)
+            if self.equipo == 0:
+                juego.estad["machetazos"] += 1
         else:
             juego.efectos.append(Efecto("zarpazo", px, py, self.dir, (235, 45, 40), 0.3, espejo=n % 2 == 1))
             juego.particulas += chispas(px, py, (235, 60, 50), 8)
             juego.sonar("zarpazo", 0.8)
+            juego.sacudir(4, 0.12)
 
     # Lógica ──────────────────────────────────────────────────────────────
     def update(self, dt, juego):
@@ -953,6 +1170,11 @@ class Unidad:
                     pygame.draw.circle(surf, col, (int(self.x + math.cos(a) * 14), int(tope + 16 + math.sin(a) * 4)), 6)
             bw = 54 if self.d["alto"] < 90 else 66
             barra(surf, self.x - bw / 2, tope - 8, bw, 7, max(0, self.vida / self.max), COLOR_EQUIPO[self.equipo])
+            ix = int(self.x - bw / 2 - 9)
+            pygame.draw.circle(surf, (30, 22, 18), (ix, int(tope - 5)), 9)
+            pygame.draw.circle(surf, COLOR_EQUIPO[self.equipo], (ix, int(tope - 5)), 9, 2)
+            juego_txt = rec.txt.render(str(self.nivel), 18, COL["blanco"], borde=None)
+            surf.blit(juego_txt, juego_txt.get_rect(center=(ix, int(tope - 4))))
 
 
 # ── Oponente (CPU) ───────────────────────────────────────────────────────────
@@ -960,7 +1182,7 @@ class CPU:
     def __init__(self, rng):
         self.rng = rng
         self.espera = 4.0
-        self.siguiente = rng.choice(ORDEN)
+        self.siguiente = rng.choice([k for k in ORDEN if progreso.DESBLOQUEO_PERSONAJES[k] == 0])
 
     def update(self, dt, juego):
         self.espera -= dt
@@ -977,53 +1199,173 @@ class CPU:
             x = self.rng.uniform(W * 0.68, W - 170)
             y = self.rng.uniform(Y_MIN + 10, Y_MAX - 20)
         juego.desplegar(self.siguiente, 1, x, y)
-        self.siguiente = self.rng.choice(ORDEN)
+        # Para que sea parejo, la CPU solo usa los personajes que el jugador ya desbloqueó
+        self.siguiente = self.rng.choice([k for k in ORDEN if juego.prog.personaje_abierto(k)])
         self.espera = self.rng.uniform(1.5, 3.5)
 
 
 # ── Juego ────────────────────────────────────────────────────────────────────
 class Juego:
-    def __init__(self, recursos, semilla=None):
+    """Estados: menu, personajes, misiones, cantaros, abriendo, jugando, fin."""
+
+    BOTON_SONIDO = (W - 38, 36)
+
+    def __init__(self, recursos, semilla=None, prog=None):
         self.rec = recursos
         self.rng = random.Random(semilla)
         if semilla is not None:
             random.seed(semilla)
-        self.estado = "inicio"
+        self.prog = prog or progreso.Progreso.cargar()
+        self.estado = "menu"
         self.anim = 0.0
-        self.escenario = 0
+        self.aviso = None
+        self.temblor = 0.0
+        self.fuerza_temblor = 0.0
+        self.destello = 0.0
+        self.cuetes = []
+        self.t_cuete = 0.0
+        self.abrir = None
+        abiertas = [i for i, e in enumerate(ESCENARIOS) if self.prog.arena_abierta(e[0])]
+        self.escenario = abiertas[-1] if abiertas else 0
         self.reiniciar()
 
     def sonar(self, nombre, vol=1.0):
         self.rec.snd(nombre, vol)
 
-    BOTON_SONIDO = (W - 38, 36)
+    def sacudir(self, fuerza, dur):
+        if fuerza >= self.fuerza_temblor or self.temblor <= 0:
+            self.fuerza_temblor = fuerza
+        self.temblor = max(self.temblor, dur)
+
+    def avisar(self, texto, dur=1.6):
+        self.aviso = (texto, dur)
 
     def reiniciar(self):
         self.unidades, self.proyectiles = [], []
         self.particulas, self.efectos, self.textos = [], [], []
+        self.bocadillos = []
         self.torres = [Torre(0), Torre(1)]
         self.horchata = [HORCHATA_INICIAL, HORCHATA_INICIAL]
         self.seleccion = None
         self.tiempo = float(DURACION)
         self.ganador = None
+        self.ganador_pendiente = None
+        self.final_lento = 0.0
         self.t_fin = 0.0
-        self.aviso = None
         self.cpu = CPU(self.rng)
+        self.estad = {k: 0 for k in ("machetazos", "cegados", "frenados", "dano_casa", "derribados",
+                                     "jugadas_cipitio", "jugadas_lencho", "jugadas_siguanaba", "jugadas_cadejo")}
+        self.resumen = None
+        self.evento = progreso.evento_activo()
+        self.nivel_cpu = progreso.nivel_cpu(self.prog.copas)
+        self.frase_final = ""
 
-    # Entrada
+    # Entrada ───────────────────────────────────────────────────────────────
     def click(self, pos):
         if math.hypot(pos[0] - self.BOTON_SONIDO[0], pos[1] - self.BOTON_SONIDO[1]) < 24:
             self.rec.snd.alternar()
             return
         self.rec.snd.tocar_musica()
-        if self.estado == "inicio":
-            for i in range(len(ESCENARIOS)):
-                if rect_escenario(i).collidepoint(pos):
-                    self.empezar(i)
-            return
-        if self.estado == "fin":
-            if self.t_fin > 0.8:
-                self.estado = "inicio"          # volver a elegir escenario
+        manejar = getattr(self, f"click_{self.estado}")
+        manejar(pos)
+
+    def click_menu(self, pos):
+        for i, (clave, lugar, _) in enumerate(ESCENARIOS):
+            if rect_arena(i).collidepoint(pos):
+                if self.prog.arena_abierta(clave):
+                    self.escenario = i
+                    self.sonar("carta", 0.5)
+                else:
+                    self.avisar(f"{lugar} se abre con {progreso.ARENAS[clave]} copas")
+                    self.sonar("sin_horchata", 0.5)
+                return
+        if BTN_PELEAR.collidepoint(pos):
+            self.empezar(self.escenario)
+        elif BTN_PERSONAJES.collidepoint(pos):
+            self.ir("personajes")
+        elif BTN_MISIONES.collidepoint(pos):
+            self.prog.misiones_de_hoy()
+            self.ir("misiones")
+        elif BTN_CANTAROS.collidepoint(pos):
+            self.ir("cantaros")
+
+    def ir(self, estado):
+        self.estado = estado
+        self.cuetes = []
+        self.particulas = []
+        self.sonar("carta", 0.5)
+
+    def click_personajes(self, pos):
+        if BTN_VOLVER.collidepoint(pos):
+            return self.ir("menu")
+        for i, clave in enumerate(ORDEN):
+            if rect_mejorar(i).collidepoint(pos):
+                if self.prog.mejorar(clave):
+                    self.sonar("premio")
+                    r = rect_ficha(i)
+                    self.particulas += chispas(r.centerx, r.y + 120, COL["dorado"], 30, 1.4)
+                    self.avisar(f"¡{PERSONAJES[clave]['nombre']} subió a nivel {self.prog.nivel(clave)}!")
+                elif not self.prog.personaje_abierto(clave):
+                    self.avisar(f"Se abre con {progreso.DESBLOQUEO_PERSONAJES[clave]} copas")
+                elif self.prog.costo_mejora(clave):
+                    cartas, monedas = self.prog.costo_mejora(clave)
+                    if self.prog.cartas(clave) < cartas:
+                        self.avisar("Te faltan cartas: sacalas de los cántaros")
+                    else:
+                        self.avisar("Te faltan monedas")
+                    self.sonar("sin_horchata", 0.5)
+
+    def click_misiones(self, pos):
+        if BTN_VOLVER.collidepoint(pos):
+            return self.ir("menu")
+        for i in range(4):
+            if rect_cobrar(i).collidepoint(pos):
+                r = self.prog.cobrar_mision(i)
+                if r is None:
+                    return
+                if r[0] == "monedas":
+                    self.sonar("premio")
+                    self.avisar(f"+{r[1]} monedas")
+                elif r[0] == "cantaro":
+                    self.sonar("premio")
+                    self.avisar(f"¡Ganaste un {progreso.CANTAROS[r[1]]['nombre']}!")
+                else:
+                    self.avisar("Tus cántaros están llenos: abrí alguno primero")
+                b = rect_cobrar(i)
+                self.particulas += chispas(b.centerx, b.centery, COL["dorado"], 20)
+
+    def click_cantaros(self, pos):
+        if BTN_VOLVER.collidepoint(pos):
+            return self.ir("menu")
+        for i in range(len(self.prog.d["cantaros"])):
+            if rect_abrir(i).collidepoint(pos) or rect_slot(i).collidepoint(pos):
+                return self.empezar_apertura(i, "cantaros")
+
+    def empezar_apertura(self, i, volver):
+        tipo = self.prog.d["cantaros"][i]
+        premios = self.prog.abrir_cantaro(i)
+        self.abrir = {"tipo": tipo, "premios": premios, "fase": "sacudir", "t": 0.0, "i": 0, "volver": volver}
+        self.particulas = []
+        self.estado = "abriendo"
+
+    def click_abriendo(self, pos):
+        a = self.abrir
+        if a["fase"] == "sacudir":
+            a["t"] = max(a["t"], 0.85)          # tocar apura la apertura
+        elif a["fase"] == "premio":
+            a["i"] += 1
+            a["t"] = 0.0
+            if a["i"] >= len(a["premios"]):
+                a["fase"] = "resumen"
+            else:
+                self.sonar("premio", 0.7)
+        elif a["fase"] == "resumen":
+            self.estado = a["volver"]
+            self.abrir = None
+            self.particulas = []
+
+    def click_jugando(self, pos):
+        if self.final_lento > 0:
             return
         for i in range(len(ORDEN)):
             if rect_carta(i).collidepoint(pos):
@@ -1035,103 +1377,208 @@ class Juego:
                 if self.desplegar(ORDEN[self.seleccion], 0, x, y):
                     self.seleccion = None
             elif CAMPO_TOP <= y <= CAMPO_BOT:
-                self.aviso = ("Solo podés jugar en tu lado del campo", 1.5)
+                self.avisar("Solo podés jugar en tu lado del campo", 1.5)
+
+    def click_fin(self, pos):
+        if self.t_fin < 0.8:
+            return
+        r = self.resumen or {}
+        if r.get("cantaro") and BTN_FIN_ABRIR.collidepoint(pos) and self.prog.d["cantaros"]:
+            self.resumen["cantaro"] = None
+            return self.empezar_apertura(len(self.prog.d["cantaros"]) - 1, "menu")
+        if BTN_FIN_SEGUIR.collidepoint(pos) or not r.get("cantaro"):
+            self.estado = "menu"
+            self.cuetes = []
+            self.particulas = []
+            abiertas = [i for i, e in enumerate(ESCENARIOS) if self.prog.arena_abierta(e[0])]
+            if r.get("arenas"):
+                self.escenario = abiertas[-1]
 
     def empezar(self, escenario):
+        clave, lugar, _ = ESCENARIOS[escenario]
+        if not self.prog.arena_abierta(clave):
+            self.avisar(f"{lugar} se abre con {progreso.ARENAS[clave]} copas")
+            return
         self.escenario = escenario
         self.reiniciar()
         self.estado = "jugando"
         self.sonar("carta", 0.7)
 
     def elegir(self, i):
-        if self.seleccion == i:
+        clave = ORDEN[i]
+        if not self.prog.personaje_abierto(clave):
+            self.avisar(f"{PERSONAJES[clave]['nombre']} se abre con {progreso.DESBLOQUEO_PERSONAJES[clave]} copas")
+            self.sonar("sin_horchata", 0.6)
+        elif self.seleccion == i:
             self.seleccion = None
-        elif self.horchata[0] >= PERSONAJES[ORDEN[i]]["costo"]:
+        elif self.horchata[0] >= PERSONAJES[clave]["costo"]:
             self.seleccion = i
             self.sonar("carta", 0.6)
         else:
-            self.aviso = ("Te falta fresco de horchata", 1.2)
+            self.avisar("Te falta fresco de horchata", 1.2)
             self.sonar("sin_horchata", 0.6)
 
     def tecla(self, key):
-        if key == pygame.K_r:
-            self.reiniciar()
-            self.estado = "jugando"
-        elif key == pygame.K_ESCAPE:
-            self.seleccion = None
-        elif key == pygame.K_m:
+        if key == pygame.K_m:
             self.rec.snd.alternar()
-        elif self.estado == "jugando" and pygame.K_1 <= key <= pygame.K_4:
-            self.elegir(key - pygame.K_1)
-        elif self.estado == "inicio" and key in (pygame.K_SPACE, pygame.K_RETURN):
+        elif key == pygame.K_ESCAPE:
+            if self.estado == "jugando":
+                self.seleccion = None
+            elif self.estado in ("personajes", "misiones", "cantaros"):
+                self.estado = "menu"
+        elif self.estado == "jugando":
+            if key == pygame.K_r:
+                self.empezar(self.escenario)
+            elif pygame.K_1 <= key <= pygame.K_4:
+                self.elegir(key - pygame.K_1)
+        elif self.estado == "menu" and key in (pygame.K_SPACE, pygame.K_RETURN):
             self.empezar(self.escenario)
-        elif self.estado == "fin" and key in (pygame.K_SPACE, pygame.K_RETURN):
-            self.click((0, 0))
+        elif self.estado in ("fin", "abriendo") and key in (pygame.K_SPACE, pygame.K_RETURN):
+            self.click(BTN_FIN_SEGUIR.center if self.estado == "fin" else (0, 0))
+
+    def potencia(self, clave):
+        if self.evento and "potencia" in self.evento:
+            return self.evento["potencia"].get(clave, 1.0)
+        return 1.0
 
     def desplegar(self, clave, equipo, x, y):
         costo = PERSONAJES[clave]["costo"]
         if self.horchata[equipo] < costo or not zona_valida(equipo, x, y):
             return False
+        if equipo == 0 and not self.prog.personaje_abierto(clave):
+            return False
         self.horchata[equipo] -= costo
-        self.unidades.append(Unidad(clave, equipo, x, y))
+        nivel = self.prog.nivel(clave) if equipo == 0 else self.nivel_cpu
+        u = Unidad(clave, equipo, x, y, nivel, self.potencia(clave))
+        self.unidades.append(u)
         self.sonar(PERSONAJES[clave]["voz"], 0.8 if equipo == 0 else 0.55)
+        if equipo == 0:
+            self.estad[f"jugadas_{clave}"] += 1
+        if len(self.bocadillos) < 3 and random.random() < 0.7:
+            self.bocadillos.append(Bocadillo(u, random.choice(FRASES[clave])))
         return True
 
-    # Lógica
+    # Lógica ────────────────────────────────────────────────────────────────
     def update(self, dt):
         self.anim += dt
+        self.temblor = max(0.0, self.temblor - dt)
+        self.destello = max(0.0, self.destello - dt)
         if self.aviso:
             texto, t = self.aviso
             self.aviso = (texto, t - dt) if t - dt > 0 else None
-        if self.estado == "inicio":
-            return
         self.particulas = [p for p in self.particulas if p.update(dt)]
-        self.efectos = [e for e in self.efectos if e.update(dt)]
-        self.textos = [t for t in self.textos if t.update(dt)]
-        for t in self.torres:
-            t.update(dt, self)
-        if self.estado == "fin":
-            self.t_fin += dt
+        self.cuetes = [c for c in self.cuetes if c.update(dt, self)]
+
+        if self.estado == "abriendo":
+            self.update_apertura(dt)
+            return
+        if self.estado == "menu" and self.evento and self.evento.get("cuetes"):
+            self.lanzar_cuetes(dt, 2.5)
+        if self.estado not in ("jugando", "fin"):
             return
 
+        self.efectos = [e for e in self.efectos if e.update(dt)]
+        self.textos = [t for t in self.textos if t.update(dt)]
+        self.bocadillos = [b for b in self.bocadillos if b.update(dt)]
+        if self.estado == "fin":
+            self.t_fin += dt
+            for t in self.torres:
+                t.update(dt, self)
+            if self.ganador == 0 and self.evento and self.evento.get("cuetes"):
+                self.lanzar_cuetes(dt, 0.45)
+            return
+
+        # Cámara lenta en el golpe final
+        if self.final_lento > 0:
+            self.final_lento -= dt
+            dt *= 0.25
+            if self.final_lento <= 0:
+                self.terminar(self.ganador_pendiente)
+                return
+
+        for t in self.torres:
+            t.update(dt, self)
         self.tiempo -= dt
         for i in (0, 1):
             self.horchata[i] = min(HORCHATA_MAX, self.horchata[i] + HORCHATA_POR_SEG * dt)
         if self.seleccion is not None and self.horchata[0] < PERSONAJES[ORDEN[self.seleccion]]["costo"]:
             self.seleccion = None
-        self.cpu.update(dt, self)
+        if self.final_lento <= 0:
+            self.cpu.update(dt, self)
         self.unidades = [u for u in self.unidades if u.update(dt, self)]
         self.proyectiles = [p for p in self.proyectiles if p.update(dt, self)]
 
+        if self.final_lento > 0:
+            return
         caidas = [not t.viva for t in self.torres]
         if any(caidas):
-            self.terminar(None if all(caidas) else (1 if caidas[0] else 0))
+            self.ganador_pendiente = None if all(caidas) else (1 if caidas[0] else 0)
+            self.final_lento = 1.4
+            self.seleccion = None
         elif self.tiempo <= 0:
             self.tiempo = 0
             a, b = self.torres[0].vida, self.torres[1].vida
             self.terminar(None if a == b else (0 if a > b else 1))
+
+    def lanzar_cuetes(self, dt, cada):
+        self.t_cuete -= dt
+        if self.t_cuete <= 0:
+            self.t_cuete = random.uniform(cada * 0.6, cada * 1.3)
+            self.cuetes.append(Cuete(random.uniform(120, W - 120), random.uniform(110, 330)))
 
     def terminar(self, ganador):
         for u in self.unidades:          # que nadie quede congelado cayendo del cielo
             u.aparece = 0
         self.estado = "fin"
         self.ganador = ganador
-        if ganador == 0:
-            self.sonar("victoria")
-        elif ganador == 1:
-            self.sonar("derrota")
         self.seleccion = None
         self.t_fin = 0.0
+        self.resumen = self.prog.registrar_partida(ganador, self.estad)
+        if ganador == 0:
+            self.sonar("victoria")
+            self.frase_final = random.choice(FRASES_GANAR)
+        elif ganador == 1:
+            self.sonar("derrota")
+            self.frase_final = random.choice(FRASES_PERDER)
+        else:
+            self.frase_final = "¡Parejos!"
 
-    # Dibujo
+    def update_apertura(self, dt):
+        a = self.abrir
+        a["t"] += dt
+        if a["fase"] == "sacudir" and a["t"] >= 1.0:
+            a["fase"] = "premio"
+            a["t"] = 0.0
+            self.sonar("romper")
+            base, franja, _ = COLORES_CANTARO[a["tipo"]]
+            for _ in range(26):
+                self.particulas.append(Particula(W // 2, H // 2 - 20, random.choice([base, franja]),
+                                                 vx=random.uniform(-380, 380), vy=random.uniform(-420, -60),
+                                                 vida=random.uniform(0.6, 1.1), tam=random.uniform(5, 10), gravedad=700))
+            self.particulas += chispas(W // 2, H // 2 - 20, COL["dorado"], 30, 1.6)
+            self.sonar("premio", 0.7)
+
+    # Dibujo ────────────────────────────────────────────────────────────────
     def draw(self, surf, mouse=(0, 0)):
         rec, txt = self.rec, self.rec.txt
         surf.blit(rec.fondos[ESCENARIOS[self.escenario][0]], (0, 0))
-
-        if self.estado == "inicio":
-            self.draw_inicio(surf)
+        if self.estado in ("menu", "personajes", "misiones", "cantaros", "abriendo"):
+            surf.blit(rec.velo, (0, 0))
+            if self.estado == "menu":                 # cuetes detrás del menú
+                for c in self.cuetes:
+                    c.draw(surf)
+                for p in self.particulas:
+                    p.draw(surf)
+            getattr(self, f"draw_{self.estado}")(surf, mouse)
+            if self.estado != "menu":
+                for p in self.particulas:
+                    p.draw(surf)
+            if self.aviso:
+                txt.dibujar(surf, self.aviso[0], 34, (255, 210, 130), (W // 2, 572 if self.estado == "menu" else 600))
             return
 
+        if self.evento and self.evento.get("noche"):
+            surf.blit(rec.noche, (0, CAMPO_TOP - 24))
         if self.seleccion is not None:
             surf.blit(rec.zona_ok, (0, CAMPO_TOP))
             surf.blit(rec.zona_no, (W // 2, CAMPO_TOP))
@@ -1151,6 +1598,8 @@ class Juego:
             p.draw(surf)
         for t in self.textos:
             t.draw(surf, txt)
+        for b in self.bocadillos:
+            b.draw(surf, txt)
 
         if self.seleccion is not None and zona_valida(0, *mouse):
             fantasma = rec.fantasmas[ORDEN[self.seleccion]]
@@ -1163,9 +1612,241 @@ class Juego:
             txt.dibujar(surf, "Elegí una carta y tocá tu lado del campo", 34, COL["blanco"], (W // 2, CAMPO_TOP + 40))
         if self.aviso:
             txt.dibujar(surf, self.aviso[0], 34, (255, 200, 120), (W // 2, CAMPO_BOT - 30))
+        if self.final_lento > 0:
+            txt.dibujar(surf, "¡SE CAYÓ LA CASA!", 80, COL["dorado"], (W // 2, CENTRO_Y - 40), grosor=4)
+
+        if self.temblor > 0:
+            f = self.fuerza_temblor * min(1.0, self.temblor / 0.15)
+            dx, dy = int(random.uniform(-f, f)), int(random.uniform(-f, f))
+            copia = surf.copy()
+            surf.fill(COL["hud"])
+            surf.blit(copia, (dx, dy))
+        if self.destello > 0:
+            rec.blanco.set_alpha(int(200 * self.destello / 0.35))
+            surf.blit(rec.blanco, (0, 0))
 
         if self.estado == "fin":
-            self.draw_fin(surf)
+            self.draw_fin(surf, mouse)
+            for c in self.cuetes:
+                c.draw(surf)
+
+    def draw_barra_menu(self, surf, titulo):
+        txt = self.rec.txt
+        pygame.draw.rect(surf, (16, 12, 10), (0, 0, W, 72))
+        pygame.draw.line(surf, COL["dorado"], (0, 72), (W, 72), 2)
+        txt.dibujar(surf, titulo, 42, COL["dorado"], (24, 30), "midleft")
+        d = self.prog.d
+        txt.dibujar(surf, f"Récord: {d['record_copas']} copas  ·  Mejor racha: {d['mejor_racha']}  ·  "
+                          f"Victorias: {d['victorias']}", 21, COL["gris"], (24, 58), "midleft", borde=None)
+        dibujar_copa(surf, W - 400, 34, 34)
+        txt.dibujar(surf, str(self.prog.copas), 36, COL["blanco"], (W - 374, 36), "midleft")
+        dibujar_moneda(surf, W - 240, 36, 34)
+        txt.dibujar(surf, str(self.prog.monedas), 36, COL["blanco"], (W - 214, 36), "midleft")
+        dibujar_bocina(surf, *self.BOTON_SONIDO, self.rec.snd.mudo)
+
+    def draw_menu(self, surf, mouse):
+        rec, txt = self.rec, self.rec.txt
+        self.draw_barra_menu(surf, "JUEGO DE CARTAS")
+        # Evento
+        if self.evento:
+            r = pygame.Rect(W // 2 - 420, 82, 840, 40)
+            pygame.draw.rect(surf, (120, 30, 40), r, border_radius=20)
+            pygame.draw.rect(surf, COL["dorado"], r, 2, border_radius=20)
+            txt.dibujar(surf, f"{self.evento['nombre']}: {self.evento['texto']}", 26, COL["dorado"], r.center, borde=None)
+        else:
+            ev, dias = progreso.proximo_evento()
+            txt.dibujar(surf, f"Próximo evento: {ev['nombre']} (en {dias} días)", 24, COL["gris"], (W // 2, 102), borde=None)
+        # Personajes
+        n = len(ORDEN)
+        for i, clave in enumerate(ORDEN):
+            d = PERSONAJES[clave]
+            cx = W // 2 + (i - (n - 1) / 2) * 270
+            abierto = self.prog.personaje_abierto(clave)
+            img = rec.medianos[clave] if abierto else rec.siluetas[clave]
+            salto = math.sin(self.anim * 2 + i) * 5 if abierto else 0
+            surf.blit(img, img.get_rect(midbottom=(cx, 328 + salto)))
+            if abierto:
+                txt.dibujar(surf, d["nombre"], 30, COL["blanco"], (cx, 350))
+                txt.dibujar(surf, f"Nivel {self.prog.nivel(clave)}", 22, COL["horchata"], (cx, 376))
+            else:
+                dibujar_candado(surf, cx, 250, 40)
+                txt.dibujar(surf, d["nombre"], 30, COL["gris"], (cx, 350))
+                txt.dibujar(surf, f"Se abre con {progreso.DESBLOQUEO_PERSONAJES[clave]} copas", 22, COL["gris"], (cx, 376))
+        # Escenarios
+        for i, (clave, lugar, ciudad) in enumerate(ESCENARIOS):
+            r = rect_arena(i)
+            abierto = self.prog.arena_abierta(clave)
+            pygame.draw.rect(surf, (40, 30, 22), r, border_radius=12)
+            surf.blit(rec.miniaturas[clave], (r.x + 20, r.y + 8))
+            if not abierto:
+                oscuro = pygame.Surface((300, 106), pygame.SRCALPHA)
+                oscuro.fill((0, 0, 0, 160))
+                surf.blit(oscuro, (r.x + 20, r.y + 8))
+                dibujar_candado(surf, r.centerx - 50, r.y + 60, 40)
+                dibujar_copa(surf, r.centerx + 10, r.y + 60, 30)
+                txt.dibujar(surf, str(progreso.ARENAS[clave]), 34, COL["blanco"], (r.centerx + 30, r.y + 62), "midleft")
+            elegido = i == self.escenario
+            borde = COL["dorado"] if elegido else ((200, 180, 150) if r.collidepoint(mouse) else (90, 70, 50))
+            pygame.draw.rect(surf, borde, r, 4 if elegido else 2, border_radius=12)
+            txt.dibujar(surf, lugar, 26, COL["blanco"] if abierto else COL["gris"], (r.centerx, r.y + 130), borde=None)
+            txt.dibujar(surf, ciudad, 19, COL["horchata"], (r.centerx, r.y + 150), borde=None)
+        # Botones
+        dibujar_boton(surf, rec.txt, BTN_PERSONAJES, "Personajes", color=(70, 120, 190), tam=32)
+        dibujar_boton(surf, rec.txt, BTN_MISIONES, "Misiones", color=(70, 150, 90), tam=32)
+        dibujar_boton(surf, rec.txt, BTN_CANTAROS, "Cántaros", color=(176, 98, 56), tam=32)
+        lugar = ESCENARIOS[self.escenario][1]
+        dibujar_boton(surf, rec.txt, BTN_PELEAR, "¡A PELEAR!", tam=52, sub=f"en {lugar}")
+        for r, n in ((BTN_PERSONAJES, self.prog.mejoras_disponibles()), (BTN_MISIONES, self.prog.misiones_listas()),
+                     (BTN_CANTAROS, len(self.prog.d["cantaros"]))):
+            if n:
+                dibujar_insignia(surf, txt, r.right - 8, r.y + 6, n)
+
+    def draw_personajes(self, surf, mouse):
+        rec, txt = self.rec, self.rec.txt
+        self.draw_barra_menu(surf, "Tus personajes")
+        for i, clave in enumerate(ORDEN):
+            d = PERSONAJES[clave]
+            r = rect_ficha(i)
+            abierto = self.prog.personaje_abierto(clave)
+            pygame.draw.rect(surf, d["fondo"] if abierto else (50, 44, 40), r, border_radius=14)
+            pygame.draw.rect(surf, (25, 16, 10), r, 3, border_radius=14)
+            img = rec.medianos[clave] if abierto else rec.siluetas[clave]
+            surf.blit(img, img.get_rect(midbottom=(r.centerx, r.y + 190)))
+            txt.dibujar(surf, d["nombre"], 30, COL["blanco"], (r.centerx, r.y + 214))
+            if not abierto:
+                dibujar_candado(surf, r.centerx, r.y + 110, 46)
+                txt.dibujar(surf, f"Se abre con {progreso.DESBLOQUEO_PERSONAJES[clave]} copas", 22, COL["blanco"],
+                            (r.centerx, r.y + 250), borde=None)
+                continue
+            nivel = self.prog.nivel(clave)
+            mult = progreso.multiplicador(nivel)
+            txt.dibujar(surf, f"Nivel {nivel}", 28, COL["dorado"], (r.centerx, r.y + 244))
+            costo = self.prog.costo_mejora(clave)
+            if costo:
+                tiene = self.prog.cartas(clave)
+                barra(surf, r.x + 24, r.y + 268, r.w - 48, 16, min(1.0, tiene / costo[0]),
+                      (90, 200, 90) if tiene >= costo[0] else (90, 150, 220))
+                txt.dibujar(surf, f"Cartas: {tiene} / {costo[0]}", 21, COL["blanco"], (r.centerx, r.y + 298), borde=None)
+            else:
+                txt.dibujar(surf, "Nivel máximo", 22, COL["blanco"], (r.centerx, r.y + 285), borde=None)
+            txt.dibujar(surf, f"Vida {round(d['vida'] * mult)}  ·  Daño {round(d['dano'] * mult)}", 21,
+                        COL["horchata"], (r.centerx, r.y + 324), borde=None)
+            txt.dibujar(surf, d["rol"], 20, COL["gris"], (r.centerx, r.y + 346), borde=None)
+            b = rect_mejorar(i)
+            if costo:
+                dibujar_boton(surf, txt, b, f"Mejorar · {costo[1]}", self.prog.puede_mejorar(clave), tam=26)
+                if self.prog.puede_mejorar(clave):
+                    dibujar_moneda(surf, b.right - 22, b.centery, 22)
+            else:
+                dibujar_boton(surf, txt, b, "¡Al máximo!", False, tam=26)
+        # Próximamente
+        txt.dibujar(surf, "Próximamente:", 26, COL["dorado"], (270, 548), "midleft")
+        x, y = 450, 534
+        for nombre in progreso.PROXIMAMENTE:
+            s = txt.render(nombre, 20, COL["blanco"], borde=None)
+            chip = pygame.Rect(x, y, s.get_width() + 22, 30)
+            if chip.right > W - 30:
+                x, y = 270, y + 40
+                chip = pygame.Rect(x, y, s.get_width() + 22, 30)
+            pygame.draw.rect(surf, (60, 46, 36), chip, border_radius=15)
+            surf.blit(s, s.get_rect(center=chip.center))
+            x = chip.right + 8
+        dibujar_boton(surf, txt, BTN_VOLVER, "Volver", color=(110, 90, 70), tam=30)
+
+    def draw_misiones(self, surf, mouse):
+        txt = self.rec.txt
+        self.draw_barra_menu(surf, "Misiones de hoy")
+        lista = self.prog.misiones_de_hoy()
+        for i, m in enumerate(lista):
+            r = rect_mision(i)
+            pygame.draw.rect(surf, (44, 34, 26), r, border_radius=14)
+            pygame.draw.rect(surf, (90, 70, 50), r, 2, border_radius=14)
+            txt.dibujar(surf, m["texto"], 28, COL["blanco"], (r.x + 24, r.y + 30), "midleft", borde=None)
+            barra(surf, r.x + 24, r.y + 62, 520, 18, m["progreso"] / m["meta"], (90, 200, 90))
+            txt.dibujar(surf, f"{m['progreso']} / {m['meta']}", 24, COL["blanco"], (r.x + 560, r.y + 71), "midleft", borde=None)
+            dibujar_moneda(surf, r.x + 680, r.y + 52, 30)
+            txt.dibujar(surf, f"+{m['premio']}", 30, COL["dorado"], (r.x + 700, r.y + 54), "midleft", borde=None)
+            b = rect_cobrar(i)
+            if m["cobrada"]:
+                dibujar_boton(surf, txt, b, "Cobrada", False, tam=28)
+            else:
+                dibujar_boton(surf, txt, b, "Cobrar", m["progreso"] >= m["meta"], tam=30)
+        r = rect_mision(3)
+        pygame.draw.rect(surf, (60, 40, 30), r, border_radius=14)
+        pygame.draw.rect(surf, COL["dorado"], r, 2, border_radius=14)
+        dibujar_cantaro(surf, r.x + 60, r.centery, 70, "pintado")
+        txt.dibujar(surf, "Completá las 3 misiones y ganá un Cántaro pintado", 28, COL["blanco"],
+                    (r.x + 110, r.centery), "midleft", borde=None)
+        b = rect_cobrar(3)
+        if self.prog.d["misiones"]["bono_cobrado"]:
+            dibujar_boton(surf, txt, b, "Cobrado", False, tam=28)
+        else:
+            dibujar_boton(surf, txt, b, "Cobrar", self.prog.bono_listo(), tam=30)
+        txt.dibujar(surf, "Mañana salen misiones nuevas", 24, COL["gris"], (W // 2, 590), borde=None)
+        dibujar_boton(surf, txt, BTN_VOLVER, "Volver", color=(110, 90, 70), tam=30)
+
+    def draw_cantaros(self, surf, mouse):
+        txt = self.rec.txt
+        self.draw_barra_menu(surf, "Tus cántaros")
+        lista = self.prog.d["cantaros"]
+        for i in range(progreso.MAX_CANTAROS):
+            r = rect_slot(i)
+            pygame.draw.rect(surf, (44, 34, 26), r, border_radius=16)
+            pygame.draw.rect(surf, (90, 70, 50), r, 2, border_radius=16)
+            if i < len(lista):
+                tipo = lista[i]
+                giro = math.sin(self.anim * 3 + i) * 4
+                dibujar_cantaro(surf, r.centerx, r.y + 150, 150, tipo, giro)
+                txt.dibujar(surf, progreso.CANTAROS[tipo]["nombre"], 26, COL["blanco"], (r.centerx, r.y + 270), borde=None)
+                dibujar_boton(surf, txt, rect_abrir(i), "Abrir", tam=32)
+            else:
+                txt.dibujar(surf, "Vacío", 30, COL["gris"], (r.centerx, r.y + 150), borde=None)
+                txt.dibujar(surf, "Ganá partidas", 22, COL["gris"], (r.centerx, r.y + 190), borde=None)
+                txt.dibujar(surf, "para conseguir más", 22, COL["gris"], (r.centerx, r.y + 214), borde=None)
+        txt.dibujar(surf, "Cada victoria da un cántaro. Cada 4 victorias, uno pintado.", 24, COL["gris"],
+                    (W // 2, 560), borde=None)
+        dibujar_boton(surf, txt, BTN_VOLVER, "Volver", color=(110, 90, 70), tam=30)
+
+    def draw_abriendo(self, surf, mouse):
+        rec, txt = self.rec, self.rec.txt
+        a = self.abrir
+        nombre = progreso.CANTAROS[a["tipo"]]["nombre"]
+        if a["fase"] == "sacudir":
+            k = a["t"] / 1.0
+            giro = math.sin(a["t"] * 40) * 14 * k
+            dibujar_cantaro(surf, W // 2, H // 2 - 20 + math.sin(a["t"] * 30) * 4 * k, 240, a["tipo"], giro)
+            txt.dibujar(surf, nombre, 44, COL["dorado"], (W // 2, 120))
+            txt.dibujar(surf, "Tocá para abrirlo", 30, COL["blanco"], (W // 2, H - 80))
+        elif a["fase"] == "premio":
+            tipo, clave, cant = a["premios"][a["i"]]
+            esc = min(1.0, a["t"] / 0.25)
+            esc = 1 + 0.25 * math.sin(esc * math.pi) if esc < 1 else 1
+            if tipo == "monedas":
+                dibujar_moneda(surf, W // 2, H // 2 - 40, int(150 * esc))
+                txt.dibujar(surf, f"+{cant} monedas", 56, COL["dorado"], (W // 2, H // 2 + 90), grosor=3)
+            else:
+                img = rec.grandes[clave]
+                if esc != 1:
+                    img = pygame.transform.smoothscale(img, (int(img.get_width() * esc), int(img.get_height() * esc)))
+                surf.blit(img, img.get_rect(midbottom=(W // 2, H // 2 + 60)))
+                txt.dibujar(surf, f"+{cant} cartas de {PERSONAJES[clave]['nombre']}", 46, COL["dorado"],
+                            (W // 2, H // 2 + 110), grosor=3)
+            txt.dibujar(surf, f"{a['i'] + 1} de {len(a['premios'])}", 24, COL["gris"], (W // 2, 120))
+            txt.dibujar(surf, "Tocá para seguir", 28, COL["blanco"], (W // 2, H - 70))
+        else:
+            txt.dibujar(surf, f"Esto traía el {nombre.lower()}:", 40, COL["dorado"], (W // 2, 140))
+            for n, (tipo, clave, cant) in enumerate(a["premios"]):
+                y = 230 + n * 80
+                if tipo == "monedas":
+                    dibujar_moneda(surf, W // 2 - 220, y, 50)
+                    txt.dibujar(surf, f"{cant} monedas", 36, COL["blanco"], (W // 2 - 180, y), "midleft")
+                else:
+                    ret = rec.retratos[clave]
+                    ret = pygame.transform.smoothscale(ret, (int(ret.get_width() * 0.6), int(ret.get_height() * 0.6)))
+                    surf.blit(ret, ret.get_rect(center=(W // 2 - 220, y)))
+                    txt.dibujar(surf, f"{cant} cartas de {PERSONAJES[clave]['nombre']}", 36, COL["blanco"],
+                                (W // 2 - 180, y), "midleft")
+            txt.dibujar(surf, "Tocá para continuar", 30, COL["dorado"], (W // 2, H - 70))
 
     def draw_hud(self, surf):
         txt = self.rec.txt
@@ -1175,14 +1856,13 @@ class Juego:
         mins, segs = divmod(int(math.ceil(self.tiempo)), 60)
         color = (255, 120, 100) if self.tiempo < 30 else COL["blanco"]
         txt.dibujar(surf, f"{mins}:{segs:02d}", 52, color, (W // 2, 38))
-        txt.dibujar(surf, "Rival (CPU)", 26, COL["rival"], (W - 220, 30), "midright")
+        txt.dibujar(surf, f"Rival (CPU) · nivel {self.nivel_cpu}", 26, COL["rival"], (W - 220, 30), "midright")
         dibujar_taza(surf, W - 190, 34, 22)
         txt.dibujar(surf, f"{int(self.horchata[1])}", 30, COL["blanco"], (W - 164, 36), "midleft")
         dibujar_bocina(surf, *self.BOTON_SONIDO, self.rec.snd.mudo)
 
     def draw_panel(self, surf, mouse):
         rec, txt = self.rec, self.rec.txt
-        # Barra de horchata
         txt.dibujar(surf, "Fresco de Horchata", 28, COL["horchata"], (100, CAMPO_BOT + 52), "midleft")
         dibujar_taza(surf, 56, CAMPO_BOT + 100, 40)
         txt.dibujar(surf, str(int(self.horchata[0])), 40, COL["blanco"], (56, CAMPO_BOT + 104))
@@ -1196,97 +1876,104 @@ class Juego:
                 color = COL["horchata"] if lleno >= 1 else (190, 168, 132)
                 pygame.draw.rect(surf, color, (r.x, r.bottom - alto, seg_w, alto), border_radius=5)
             pygame.draw.rect(surf, COL["horchata_osc"], r, 2, border_radius=5)
-        txt.dibujar(surf, "+1 cada 2 segundos  ·  máximo 10", 22, COL["gris"], (100, CAMPO_BOT + 140), "midleft", borde=None)
+        if self.evento:
+            txt.dibujar(surf, self.evento["nombre"], 22, COL["dorado"], (100, CAMPO_BOT + 140), "midleft", borde=None)
+        else:
+            txt.dibujar(surf, "+1 cada 2 segundos  ·  máximo 10", 22, COL["gris"], (100, CAMPO_BOT + 140), "midleft", borde=None)
 
-        # Cartas
         for i, clave in enumerate(ORDEN):
             d = PERSONAJES[clave]
             r = rect_carta(i)
+            abierto = self.prog.personaje_abierto(clave)
             elegida = self.seleccion == i
             if elegida:
                 r = r.move(0, -14)
             encima = r.collidepoint(mouse)
-            puede = self.horchata[0] >= d["costo"]
-            pygame.draw.rect(surf, d["fondo"], r, border_radius=10)
-            pygame.draw.rect(surf, tuple(min(255, c + 30) for c in d["fondo"]), (r.x + 5, r.y + 5, r.w - 10, r.h - 46), border_radius=8)
-            retrato = rec.retratos[clave]
+            puede = abierto and self.horchata[0] >= d["costo"]
+            pygame.draw.rect(surf, d["fondo"] if abierto else (50, 44, 40), r, border_radius=10)
+            pygame.draw.rect(surf, tuple(min(255, c + 30) for c in (d["fondo"] if abierto else (50, 44, 40))),
+                             (r.x + 5, r.y + 5, r.w - 10, r.h - 46), border_radius=8)
+            retrato = rec.retratos[clave] if abierto else rec.retratos_gris[clave]
             surf.blit(retrato, retrato.get_rect(midbottom=(r.centerx, r.bottom - 34)))
             pygame.draw.rect(surf, (24, 18, 14), (r.x, r.bottom - 36, r.w, 36), border_bottom_left_radius=10,
                              border_bottom_right_radius=10)
             txt.dibujar(surf, d["nombre"], 21, COL["blanco"], (r.centerx, r.bottom - 18), borde=None)
-            if not puede:
+            if not abierto:
+                dibujar_candado(surf, r.centerx, r.centery - 20, 40)
+                txt.dibujar(surf, f"{progreso.DESBLOQUEO_PERSONAJES[clave]} copas", 22, COL["blanco"], (r.centerx, r.centery + 18))
+            elif not puede:
                 surf.blit(rec.carta_apagada, r)
                 falta = d["costo"] - self.horchata[0]
                 txt.dibujar(surf, f"faltan {math.ceil(falta * 2)} s", 22, COL["blanco"], (r.centerx, r.centery - 6))
             borde = COL["dorado"] if elegida else ((230, 230, 230) if encima and puede else (16, 12, 10))
             pygame.draw.rect(surf, borde, r, 4 if elegida else 3, border_radius=10)
-            # Costo
             pygame.draw.circle(surf, (40, 28, 20), (r.x + 20, r.y + 22), 19)
             pygame.draw.circle(surf, COL["horchata"] if puede else COL["gris"], (r.x + 20, r.y + 22), 19, 3)
             txt.dibujar(surf, str(d["costo"]), 32, COL["blanco"], (r.x + 20, r.y + 24))
-            txt.dibujar(surf, str(i + 1), 20, COL["gris"], (r.right - 12, r.y + 14), borde=None)
+            if abierto:
+                txt.dibujar(surf, f"Nv {self.prog.nivel(clave)}", 20, COL["dorado"], (r.right - 22, r.y + 16), borde=None)
 
-        # Ayuda
         ax = rect_carta(len(ORDEN) - 1).right + 30
         lineas = ["Cómo jugar:", "1. Tocá una carta", "2. Tocá tu lado (verde)",
                   "Teclas 1-4: cartas", "R: reiniciar  ·  M: sonido"]
         if self.seleccion is not None:
             d = PERSONAJES[ORDEN[self.seleccion]]
-            lineas = [d["nombre"], d["rol"], f"Vida {d['vida']}  ·  Daño {d['dano']}",
+            mult = progreso.multiplicador(self.prog.nivel(ORDEN[self.seleccion]))
+            lineas = [d["nombre"], d["rol"], f"Vida {round(d['vida'] * mult)}  ·  Daño {round(d['dano'] * mult)}",
                       "Tocá el lado verde", "para soltarlo"]
         for n, linea in enumerate(lineas):
             txt.dibujar(surf, linea, 26 if n == 0 else 23, COL["dorado"] if n == 0 else COL["blanco"],
                         (ax, CAMPO_BOT + 40 + n * 28), "midleft", borde=None)
 
-    def draw_inicio(self, surf):
-        rec, txt = self.rec, self.rec.txt
-        surf.blit(rec.velo, (0, 0))
-        pygame.draw.rect(surf, (16, 12, 10), (0, 0, W, CAMPO_TOP - 22))
-        pygame.draw.rect(surf, (16, 12, 10), (0, CAMPO_BOT - 2, W, H - CAMPO_BOT + 2))
-        txt.dibujar(surf, "JUEGO DE CARTAS", 92, COL["dorado"], (W // 2, 110), grosor=4)
-        txt.dibujar(surf, "Leyendas y personajes de El Salvador  ·  prototipo", 34, COL["blanco"], (W // 2, 170))
-        n = len(ORDEN)
-        for i, clave in enumerate(ORDEN):
-            d = PERSONAJES[clave]
-            cx = W // 2 + (i - (n - 1) / 2) * 270
-            img = rec.grandes[clave]
-            salto = math.sin(self.anim * 2 + i) * 6
-            surf.blit(img, img.get_rect(midbottom=(cx, 414 + salto)))
-            txt.dibujar(surf, d["nombre"], 34, COL["blanco"], (cx, 442))
-            linea = f"{d['costo']}  ·  {d['rol']}"
-            ancho = txt.render(linea, 24, COL["horchata"]).get_width() + 26
-            x0 = cx - ancho / 2
-            dibujar_taza(surf, x0 + 9, 474, 18)
-            txt.dibujar(surf, linea, 24, COL["horchata"], (x0 + 26, 476), "midleft")
-        brillo = COL["dorado"] if int(self.anim * 2) % 2 == 0 else COL["blanco"]
-        txt.dibujar(surf, "Elegí dónde pelear", 36, brillo, (W // 2, 522))
-        mouse = pygame.mouse.get_pos() if pygame.display.get_init() else (0, 0)
-        for i, (clave, lugar, ciudad) in enumerate(ESCENARIOS):
-            r = rect_escenario(i)
-            encima = r.collidepoint(mouse)
-            pygame.draw.rect(surf, (40, 30, 22), r, border_radius=10)
-            surf.blit(rec.miniaturas[clave], (r.x + 10, r.y + 8))
-            pygame.draw.rect(surf, COL["dorado"] if encima else (90, 70, 50), r, 4 if encima else 2, border_radius=10)
-            txt.dibujar(surf, lugar, 26, COL["blanco"], (r.centerx, r.y + 126), borde=None)
-            txt.dibujar(surf, ciudad, 20, COL["horchata"], (r.centerx, r.y + 144), borde=None)
-
-    def draw_fin(self, surf):
+    def draw_fin(self, surf, mouse):
         txt = self.rec.txt
         surf.blit(self.rec.velo, (0, 0))
         if self.ganador == 0:
-            titulo, color, sub = "¡GANASTE!", COL["dorado"], "Botaste la casa del rival"
+            titulo, color = "¡GANASTE!", COL["dorado"]
         elif self.ganador == 1:
-            titulo, color, sub = "PERDISTE", COL["rival"], "Te botaron la casa"
+            titulo, color = "PERDISTE", COL["rival"]
         else:
-            titulo, color, sub = "EMPATE", COL["blanco"], "Se acabó el tiempo parejos"
-        if self.tiempo <= 0 and self.ganador is not None and all(t.viva for t in self.torres):
-            sub = "Se acabó el tiempo: gana quien tiene más vida en su casa"
-        txt.dibujar(surf, titulo, 110, color, (W // 2, H // 2 - 70), grosor=4)
-        txt.dibujar(surf, sub, 36, COL["blanco"], (W // 2, H // 2 + 10))
-        txt.dibujar(surf, f"Tu casa: {self.torres[0].vida}   ·   Casa rival: {self.torres[1].vida}", 30,
-                    COL["gris"], (W // 2, H // 2 + 56))
+            titulo, color = "EMPATE", COL["blanco"]
+        txt.dibujar(surf, titulo, 104, color, (W // 2, 110), grosor=4)
+        txt.dibujar(surf, self.frase_final, 38, COL["blanco"], (W // 2, 182))
+        r = self.resumen or {}
+        y = 250
+        signo = "+" if r.get("copas", 0) >= 0 else ""
+        dibujar_copa(surf, W // 2 - 230, y, 44)
+        txt.dibujar(surf, f"{signo}{r.get('copas', 0)} copas  (ahora tenés {self.prog.copas})", 36, COL["blanco"],
+                    (W // 2 - 196, y + 2), "midleft")
+        y += 58
+        dibujar_moneda(surf, W // 2 - 230, y, 42)
+        extra = "  (¡dobles por el evento!)" if r.get("evento") and r["evento"].get("monedas_x", 1) > 1 else ""
+        txt.dibujar(surf, f"+{r.get('monedas', 0)} monedas{extra}", 36, COL["blanco"], (W // 2 - 196, y + 2), "midleft")
+        y += 58
+        if r.get("cantaro"):
+            dibujar_cantaro(surf, W // 2 - 230, y, 54, r["cantaro"], math.sin(self.anim * 4) * 6)
+            txt.dibujar(surf, f"¡Ganaste un {progreso.CANTAROS[r['cantaro']]['nombre']}!", 36, COL["dorado"],
+                        (W // 2 - 196, y + 2), "midleft")
+            y += 58
+        elif r.get("cantaro_lleno"):
+            txt.dibujar(surf, "Tus cántaros están llenos: abrí alguno para ganar más", 28, COL["gris"], (W // 2, y))
+            y += 48
+        for clave in r.get("arenas", []):
+            lugar = next(e[1] for e in ESCENARIOS if e[0] == clave)
+            txt.dibujar(surf, f"¡Nuevo escenario: {lugar}!", 36, (130, 230, 130), (W // 2, y))
+            y += 46
+        for clave in r.get("personajes", []):
+            txt.dibujar(surf, f"¡Desbloqueaste a {PERSONAJES[clave]['nombre']}!", 36, (130, 230, 130), (W // 2, y))
+            y += 46
+        if r.get("record"):
+            txt.dibujar(surf, "¡Nuevo récord de copas!", 32, COL["dorado"], (W // 2, y))
+            y += 42
+        for m in r.get("misiones", [])[:2]:
+            txt.dibujar(surf, f"Misión cumplida: {m}", 26, (150, 220, 255), (W // 2, y), borde=None)
+            y += 34
         if self.t_fin > 0.8:
-            txt.dibujar(surf, "Tocá para volver a jugar", 40, COL["dorado"], (W // 2, H // 2 + 130))
+            if r.get("cantaro"):
+                dibujar_boton(surf, txt, BTN_FIN_ABRIR, "Abrir cántaro", color=(176, 98, 56), tam=34)
+                dibujar_boton(surf, txt, BTN_FIN_SEGUIR, "Continuar", tam=34)
+            else:
+                dibujar_boton(surf, txt, BTN_FIN_SEGUIR.move(-175, 0), "Continuar", tam=34)
 
 
 # ── Bucle principal (async para que también corra en el navegador) ───────────

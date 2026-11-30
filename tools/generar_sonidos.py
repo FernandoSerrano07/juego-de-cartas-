@@ -13,7 +13,7 @@ import numpy as np
 
 RAIZ = Path(__file__).resolve().parent.parent
 SALIDA = RAIZ / "assets" / "sounds"
-SR = 22050
+SR = 44100
 rng = np.random.default_rng(7)
 
 
@@ -218,8 +218,8 @@ def marimba(nota, dur=0.5, vol=1.0):
     f = midi(nota)
     tt = t(dur)
     s = np.sin(2 * np.pi * f * tt) * np.exp(-tt / 0.32)
-    s += 0.35 * np.sin(2 * np.pi * f * 3.93 * tt) * np.exp(-tt / 0.05)     # brillo de la tecla
-    s += 0.08 * np.sin(2 * np.pi * f * 9.2 * tt) * np.exp(-tt / 0.015)
+    s += 0.5 * np.sin(2 * np.pi * f * 2 * tt) * np.exp(-tt / 0.12)          # cuerpo
+    s += 0.12 * np.sin(2 * np.pi * f * 3.93 * tt) * np.exp(-tt / 0.035)     # brillo de la tecla
     a = int(SR * 0.002)
     s[:a] *= np.linspace(0, 1, a)
     return s * vol
@@ -276,18 +276,26 @@ def musica():
             ahora = (c * 8 + p) * corchea
             nota = melodia[c][p]
             if nota is not None:
-                pegar(out, marimba(nota, 0.6, 0.55), ahora)
-                pegar(out, marimba(nota, 0.4, 0.2), ahora + 0.06)
+                pegar(out, marimba(nota, 0.7, 0.55), ahora)
             if p in (0, 4):                                  # bajo: raíz y quinta
                 pegar(out, bajo(raiz - 12 + (7 if p == 4 else 0), 0.5, 0.9), ahora)
             if p % 2 == 1:                                   # acorde a contratiempo
                 for n in acordes[raiz]:
                     pegar(out, marimba(n, 0.2, 0.16), ahora)
-            ch = filtro(ruido(0.05), 5000) * env(int(SR * 0.05), 0.002, 0.012)
-            pegar(out, ch * (0.18 if p % 2 else 0.08), ahora)       # maraca
-            if p in (2, 6):                                  # güiro
-                g = filtro(ruido(0.14), 1500, 6000) * (0.5 + 0.5 * np.sign(np.sin(2 * np.pi * 45 * t(0.14))))
-                pegar(out, g * np.linspace(0.3, 0.05, len(g)) * 0.5, ahora)
+            ch = filtro(ruido(0.06), 4000, 11000) * env(int(SR * 0.06), 0.004, 0.015)
+            pegar(out, ch * (0.07 if p % 2 else 0.03), ahora)       # maraca suave
+            if p in (2, 6):                                  # güiro suave
+                g = filtro(ruido(0.14), 2000, 7000) * (0.6 + 0.4 * np.sin(2 * np.pi * 38 * t(0.14)))
+                pegar(out, g * np.linspace(0.25, 0.02, len(g)) * 0.25, ahora)
+    # Un poco de "sala" (reverberación) para que suene más llena y menos seca
+    n_ir = int(SR * 0.7)
+    ir = rng.standard_normal(n_ir) * np.exp(-np.arange(n_ir) / (SR * 0.15))
+    ir = filtro(ir, 200, 5000)
+    ir /= np.sqrt(np.sum(ir ** 2))
+    largo = len(out) + n_ir
+    tam = 1 << (largo - 1).bit_length()
+    sala = np.fft.irfft(np.fft.rfft(out, tam) * np.fft.rfft(ir, tam), tam)[:len(out)]
+    out = filtro(out + sala * 0.25, 40, 9000)
     # Lo que se pasa del final vuelve al inicio, para que el lazo no tenga cortes
     n = int(SR * dur)
     cola = out[n:]
@@ -296,11 +304,57 @@ def musica():
     return out
 
 
+def cuete():
+    """Silbido que sube y ¡pum!"""
+    d1 = 0.35
+    n1 = int(SR * d1)
+    silbido = tono(np.linspace(900, 2200, n1), d1) * np.linspace(0.1, 0.35, n1)
+    n2 = int(SR * 0.7)
+    pum = filtro(ruido(0.7), 60, 3000) * env(n2, 0.002, 0.12)
+    chisporroteo = np.zeros(n2)
+    for _ in range(30):
+        i = rng.integers(int(SR * 0.05), n2 - 300)
+        chisporroteo[i:i + 200] += rng.standard_normal(200) * np.exp(-np.arange(200) / 30) * 0.4
+    out = np.zeros(int(SR * 1.1))
+    pegar(out, silbido, 0)
+    pegar(out, pum + filtro(chisporroteo, 3000), d1)
+    return out
+
+
+def romper():
+    """Cántaro de barro que se quiebra."""
+    n = int(SR * 0.5)
+    golpe = tono(np.geomspace(300, 120, n), 0.5) * env(n, 0.001, 0.05)
+    pedazos = np.zeros(n)
+    for _ in range(18):
+        i = int(rng.integers(0, n // 2))
+        k = int(rng.integers(300, 1200))
+        f = rng.uniform(900, 2500)
+        trozo = np.sin(2 * np.pi * f * np.arange(k) / SR) * np.exp(-np.arange(k) / (k / 6))
+        pegar(pedazos, trozo * rng.uniform(0.15, 0.4), i / SR)
+    return mezclar(golpe, filtro(ruido(0.5), 1500, 8000) * env(n, 0.001, 0.08) * 0.6, pedazos)
+
+
+def premio():
+    out = np.zeros(int(SR * 0.9))
+    for i, nota in enumerate((84, 88, 91, 96)):
+        pegar(out, marimba(nota, 0.6, 0.6), i * 0.06)
+    return out
+
+
+def copas():
+    out = np.zeros(int(SR * 0.7))
+    for i, nota in enumerate((79, 84)):
+        pegar(out, marimba(nota, 0.6, 0.8), i * 0.1)
+    return out
+
+
 SONIDOS = {
     "carta": carta, "sin_horchata": sin_horchata, "cae": cae, "machete": machete,
     "zarpazo": zarpazo, "grunido": grunido, "ceniza": ceniza, "risa": risa, "fuego": fuego,
     "lamento": lamento, "piedra": piedra, "golpe": golpe, "muere": muere, "casa_cae": casa_cae,
-    "victoria": victoria, "derrota": derrota, "musica": musica,
+    "victoria": victoria, "derrota": derrota, "cuete": cuete, "romper": romper, "premio": premio,
+    "copas": copas, "musica": musica,
 }
 
 
@@ -315,7 +369,11 @@ def guardar(nombre, x, carpeta_tmp):
         w.writeframes(pcm.tobytes())
     destino = SALIDA / f"{nombre}.ogg"
     subprocess.run(["ffmpeg", "-y", "-loglevel", "error", "-i", str(wav), "-c:a", "libvorbis",
-                    "-q:a", "3", str(destino)], check=True)
+                    "-q:a", "6", str(destino)], check=True)
+    # pygbag recomprime los .ogg al armar la versión web (y bajan de calidad), salvo que
+    # ya exista "<nombre>-pygbag.ogg": en ese caso usa esa copia tal cual.
+    copia = SALIDA / f"{nombre}-pygbag.ogg"
+    copia.write_bytes(destino.read_bytes())
     return destino
 
 
